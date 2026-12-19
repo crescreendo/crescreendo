@@ -1,0 +1,18 @@
+{
+  "name": "@crescreendo/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Crescreendo CLI as the plugin carries it: one bundled file and its image library",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "bin": {
+    "crescreendo": "./dist/crescreendo.mjs"
+  },
+  "dependencies": {
+    "@img/sharp-wasm32": "0.35.5",
+    "sharp": "0.35.5"
+  }
+}

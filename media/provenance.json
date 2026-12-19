@@ -1,0 +1,31 @@
+{
+  "assets": [
+    {
+      "file": "plugin-demo.webp",
+      "sha256": "c9b9f94b086ee62f641c7a569a897af2d9aeb7edd1a12c9aa6f4f05f6ed48200",
+      "bytes": 3887186,
+      "width": 960,
+      "height": 568,
+      "seconds": 20.4,
+      "content": "Three clips from crescreendo.com, cut and sped up per beat, joined by 0.4 s fades on black: the Simulator and asset clips from the plugin's behind-the-scenes section (an illustrative Focus app), then the NetNewsWire chapter of the /mcp demo film. 25 fps, identical frames merged, lossy and lossless frames mixed.",
+      "sources": [
+        {
+          "file": "explore.mp4",
+          "sha256": "8281e1355c647ab8d675ce4ba814d252efbba871e546a13c0d144e5a9f1aeae6",
+          "cuts": "3.2-5.2 s x1.3, 5.2-8.8 s x3, 8.8-12.7 s x1.4"
+        },
+        {
+          "file": "assets.mp4",
+          "sha256": "d2df6f0fd5e31b34900e62afcf91364543d6ee147ca8f273e6f3b8151da35116",
+          "cuts": "0.3-5.6 s x2, 5.6-11.6 s x4, 11.6-15.0 s x2.5, 15.0-15.6 s x1"
+        },
+        {
+          "file": "desktop.mp4",
+          "sha256": "b8d933a42ea270725bc705d1548a7cb0940d605afb02559be3de6c3257391ea6",
+          "cuts": "28-34.5 s x2, 34.5-36.6 s x1.5, 36.6-39.5 s x1.2, 39.5-42 s x1"
+        }
+      ],
+      "reviewed": "2026-12-20"
+    }
+  ]
+}

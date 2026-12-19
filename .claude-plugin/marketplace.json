@@ -1,0 +1,17 @@
+{
+  "name": "crescreendo",
+  "owner": {
+    "name": "Crescreendo",
+    "url": "https://crescreendo.com"
+  },
+  "plugins": [
+    {
+      "name": "crescreendo",
+      "source": "./plugins/crescreendo",
+      "description": "Design a new App Store screenshot set from your iOS app or captures, then localize it. Edit layers and render PNGs in Crescreendo."
+    }
+  ],
+  "metadata": {
+    "description": "App Store screenshot design and localization with Crescreendo."
+  }
+}

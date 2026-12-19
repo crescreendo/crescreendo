@@ -1,0 +1,4 @@
+# The plugin's CLI: one bundled file and the npm packages it loads, kept byte for byte.
+plugins/crescreendo/cli/dist/crescreendo.mjs linguist-generated -diff
+plugins/crescreendo/cli/node_modules/** linguist-vendored -diff -text
+*.wasm binary

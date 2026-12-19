@@ -1,0 +1,21 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "crescreendo",
+  "displayName": "Crescreendo",
+  "description": "Design a new App Store screenshot set from your iOS app or captures, then localize it. Edit layers and render PNGs in Crescreendo.",
+  "version": "0.1.0",
+  "logo": "plugins/crescreendo/assets/logo.png",
+  "skills": ["./plugins/crescreendo/skills"],
+  "suggestedPrompts": [
+    "Design a new App Store screenshot set from my iOS app and captures in Crescreendo.",
+    "Localize this Crescreendo project into Spanish."
+  ],
+  "author": {
+    "name": "Crescreendo",
+    "url": "https://crescreendo.com"
+  },
+  "homepage": "https://github.com/crescreendo/crescreendo",
+  "repository": "https://github.com/crescreendo/crescreendo",
+  "license": "MIT",
+  "keywords": ["app-store", "screenshots", "design", "mcp"]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "crescreendo",
+  "version": "0.1.0",
+  "description": "Design a new App Store screenshot set from your iOS app or captures, then localize it. Edit layers and render PNGs in Crescreendo.",
+  "author": {
+    "name": "Crescreendo",
+    "url": "https://crescreendo.com"
+  },
+  "homepage": "https://github.com/crescreendo/crescreendo",
+  "repository": "https://github.com/crescreendo/crescreendo",
+  "license": "MIT",
+  "keywords": [
+    "app-store",
+    "screenshots",
+    "design",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://crescreendo.com/privacy",
+  "displayName": "Crescreendo",
+  "documentationUrl": "https://crescreendo.com/mcp",
+  "supportUrl": "https://crescreendo.com/support",
+  "termsOfServiceUrl": "https://crescreendo.com/terms"
+}

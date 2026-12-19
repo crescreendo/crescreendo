@@ -1,0 +1,11 @@
+interface:
+  display_name: "App Store Screenshots"
+  short_description: "Design a new editable screenshot set for your iOS app"
+  default_prompt: "Use $appstore-screenshots to design a new App Store screenshot set from my app and the captures I provided."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "crescreendo"
+      description: "Crescreendo cloud drafts, assets, editing and browser rendering"
+      transport: "streamable_http"
+      url: "https://mcp.crescreendo.com/mcp"

@@ -1,0 +1,43 @@
+{
+  "name": "crescreendo",
+  "version": "0.1.0",
+  "description": "Design a new App Store screenshot set from your iOS app or captures, then localize it. Edit layers and render PNGs in Crescreendo.",
+  "author": {
+    "name": "Crescreendo",
+    "url": "https://crescreendo.com"
+  },
+  "homepage": "https://github.com/crescreendo/crescreendo",
+  "repository": "https://github.com/crescreendo/crescreendo",
+  "license": "MIT",
+  "keywords": [
+    "app-store",
+    "screenshots",
+    "design",
+    "mcp"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Crescreendo",
+    "shortDescription": "Editable App Store screenshots",
+    "longDescription": "Use your AI to design an original App Store screenshot set as editable layers, or localize an existing project. Start with your app, captures, a recording or a brief. The bundled CLI supports local comparisons and iOS Simulator capture on a Mac with Xcode. An account connection and a target app are needed to save an original set. Keep the editor open to render PNGs.",
+    "developerName": "Crescreendo",
+    "category": "Productivity",
+    "capabilities": [
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://crescreendo.com",
+    "defaultPrompt": [
+      "Design a new App Store screenshot set from my iOS app and captures in Crescreendo.",
+      "Localize this Crescreendo project into Spanish."
+    ],
+    "brandColor": "#111111",
+    "supportURL": "https://crescreendo.com/support",
+    "privacyPolicyURL": "https://crescreendo.com/privacy",
+    "termsOfServiceURL": "https://crescreendo.com/terms",
+    "brandColorDark": "#F5F5F5",
+    "logo": "./assets/logo.png",
+    "composerIcon": "./assets/logo.png"
+  }
+}

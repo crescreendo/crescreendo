@@ -1,0 +1,11 @@
+interface:
+  display_name: "App Store Localize"
+  short_description: "Make your Crescreendo screenshot set in other languages"
+  default_prompt: "Use $appstore-localize to make my App Store screenshots in Korean, Japanese and German."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "crescreendo"
+      description: "Crescreendo projects, languages and renders"
+      transport: "streamable_http"
+      url: "https://mcp.crescreendo.com/mcp"
