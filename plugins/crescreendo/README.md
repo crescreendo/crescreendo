@@ -29,7 +29,7 @@ codex plugin add crescreendo@crescreendo
 - `skills/appstore-screenshots` designs a new set from an app, captures, a recording or a brief. Live capture uses Xcode and the iOS Simulator on a Mac.
 - `skills/appstore-localize`: instructions for making a design's language versions and rendering one folder per App Store language.
 - `.mcp.json`: the Crescreendo MCP server, `https://mcp.crescreendo.com/mcp`. You approve each AI in your browser before it connects (OAuth); disconnect it in Crescreendo's Settings.
-- `cli/`: the Crescreendo CLI the skills run, as one readable file (`cli/dist/crescreendo.mjs`) with the image library sharp on its WebAssembly build. Node.js 20.19+ runs it; it installs and downloads nothing. See [`cli/README.md`](cli/README.md).
+- `cli/` contains the bundled Crescreendo CLI and the WebAssembly build of sharp. Node.js 20.19+ runs it without installing packages. See [`cli/README.md`](cli/README.md).
 
 The plugin has no hooks. The CLI and local comparison tools run when your agent calls them.
 
@@ -37,7 +37,7 @@ The plugin has no hooks. The CLI and local comparison tools run when your agent 
 
 - It calls the Crescreendo MCP server above. Tool calls read and change only the projects, apps and recordings your connection allows.
 - The skills ask your agent to run the bundled Crescreendo CLI on your computer to capture App Store screenshots, compare renders, upload files you choose to Crescreendo through one-minute signed links, and drive the iOS Simulator with Xcode.
-- The design helpers in `cli/design/` run locally. Comparison HTML may contain entire screenshots and notes.
+- The design helpers in `cli/design/` run locally. With `--online`, [reference search](cli/README.md) fetches the public Create catalog and selected thumbnails. Your query and screenshots stay local. Comparison files may contain entire screenshots and notes.
 - A recording saved to your app can include video, approved stills, timing, descriptions and a replay file. Review the whole take and any typed text before sharing.
 - It downloads rendered PNGs and recording flow files from Crescreendo links the server returns.
 - With an App Store Connect API key you choose, `crescreendo store upload` and `crescreendo store text` call Apple's App Store Connect API (`api.appstoreconnect.apple.com`) from your computer; `store upload` sends your screenshots and preview videos to the upload links Apple returns, and `store text` reads or changes your listing text. They read the key file only to sign those requests; the key, the screenshots, the videos and the text never go to Crescreendo. Without `--apply` they only read.

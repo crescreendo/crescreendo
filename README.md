@@ -65,7 +65,7 @@ To save a set to the cloud, connect a Crescreendo account with access to your ap
 
 ## Skills
 
-- **`appstore-screenshots`** creates a new design around what someone can do with your app. It can also capture an available build in the iOS Simulator.
+- **`appstore-screenshots`** creates a new design around what someone can do with your app. It can also capture an available build in the iOS Simulator or an Android emulator.
 - **`appstore-localize`** makes your screenshot set in other languages: captions your agent writes, fonts for each language, your app's own screens in that language.
 
 The plugin also connects your agent to the Crescreendo MCP server, `https://mcp.crescreendo.com/mcp`, which you approve in your browser. The skills run a small command-line tool that ships inside the plugin; see [what's inside](#whats-inside).
@@ -129,7 +129,7 @@ The plugin never subscribes for you. See [pricing](https://crescreendo.com/prici
 - Claude Code or Codex. Antigravity, Grok Build, Hermes Agent and other agents that can read images, use MCP and run commands may work, but aren't tested yet.
 - Node.js 20.19 or newer.
 - For extending an existing picture, a tool that can edit the source image.
-- For live capture, use a Mac with Xcode and the iOS Simulator. You can use existing screens without them.
+- For live capture of an iOS app, use a Mac with Xcode and the iOS Simulator. For an Android app, use an Android emulator. You can use existing screens without them.
 
 The comparison tools run locally. Their HTML can include entire screen images and notes. Keep those files private. A cloud draft sends design data and required resources to Crescreendo. Saving a recording can also send the video, selected stills, timing, notes and replay steps. Review them for personal information first.
 
@@ -147,7 +147,7 @@ The comparison tools run locally. Their HTML can include entire screen images an
 
 Everything lives in [`plugins/crescreendo`](plugins/crescreendo/README.md): the skills, the MCP setting ([`.mcp.json`](plugins/crescreendo/.mcp.json)) and the command-line tool ([`cli/`](plugins/crescreendo/cli/README.md)).
 
-The command-line tool downloads App Store screenshots, compares renders, uploads the files your agent picks, and drives the iOS Simulator. It is one readable JavaScript file, not minified, with the image library [sharp](https://sharp.pixelplumbing.com). It needs only Node.js and installs nothing. Package versions and checksums are in its [lockfile](plugins/crescreendo/cli/package-lock.json); more in the [tool notes](plugins/crescreendo/cli/README.md).
+The command-line tool downloads App Store screenshots, compares renders, uploads the files your agent picks, and drives the iOS Simulator or an Android emulator. It is one readable JavaScript file, not minified, with the image library [sharp](https://sharp.pixelplumbing.com). It needs only Node.js and installs nothing. Package versions and checksums are in its [lockfile](plugins/crescreendo/cli/package-lock.json); more in the [tool notes](plugins/crescreendo/cli/README.md).
 
 ## Help
 

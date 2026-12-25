@@ -21,38 +21,59 @@ keep unresolved claims out of the copy.
   the idea. A wider view can supply context. Let the brief and strength of the story
   determine length. Two crops of one scene may leave the same impression.
 - With words or code alone, show where the benefit would be felt. Develop the copy,
-  art and intended composition. Label any proposed visuals. Specify which state,
-  sample content and gesture would let the owner capture the missing evidence.
+  art and composition with claims the code supports. Place each phone where its screen
+  will go with `studio.screen(id,null,{...})`. Let the headline and artwork carry the
+  slide until then. At hand-over, say which screen and sample content belongs in each
+  phone, that the user adds it under Screens in the editor or sends it to you, and that
+  the set needs them before it goes to the App Store.
 
 If a missing fact could change the lead, look for it in the supplied material and
 ask only for the remaining detail. Keep a viable version based on what is known.
 
-## Choose a story
+## Set type at listing size
 
-What would someone come here for if the most photogenic screen disappeared?
-Sometimes that picture is the point. A small change after an action, the language
-of an empty screen or what remains on a return visit can be more revealing.
+Try the opening words in the scene at about 180 px per panel. Keep the
+capture and main visual in view. Name the look the idea calls for and
+[search for it](project.md#establish-the-target) beyond the fonts already
+at hand. Compare a few faces of clearly different character on the same
+words. Use the requested language
+and check glyph coverage. Choose a face with a reason you can see, such
+as open counters at small size, the way a particular word fits, or a
+rhythm that matches the subject. The first available font and the app's
+menu font deserve the same scrutiny.
 
-Let the pictures challenge your premise. Consider the material without assuming
-a cover, phone or slide order. What becomes apparent when two things meet?
-What could the viewer discover by waiting for the next image? Follow a promising
-relationship far enough to see what it says about using this app.
+Start big. On a 1320 px wide portrait canvas, try a headline around
+180–200 px, roughly 25–27 px in a 180 px preview. Judge apparent size
+in the actual face and script. Adjust freely for the composition.
+Break at natural phrases. Shorten copy you control before shrinking it.
+Avoid a stranded word and check accents, line collisions and side margins.
+Let the image guide the position. Keep the hierarchy clear even if the
+headline moves between slides.
 
-Let the premise change the pictures too. Type can convey the pace of an action.
-Scale can let someone discover what the app helps them find. A still, direct
-view might do it best. Test a new promise against the brief and real experience.
+Let the picture carry the supporting detail. Omit the small line of text
+above or below the headline, the masthead and its separator. Keep a
+necessary qualification legible. Respect supplied branding, required text
+and user direction. Leave the app's own controls and labels untouched.
+
+## Compose with the interface
+
+Find the smallest truthful demonstration of the promise. A whole phone
+establishes context. A crop can make the decisive result readable. What
+does the actual content suggest about the shape of the scene? An edge in
+a photo might continue beyond the display. A route might lead the eye
+from a place in the illustration to its arrival time on the screen.
+Keep the UI itself intact and the campaign art distinguishable.
+
+Work in both directions. Move the artwork to make room for a telling
+detail, or reframe the capture so a gesture, shape or line of type can
+continue across the composition. Try a different surface or angle when
+that changes what someone sees. Keep the parts that work together.
 
 ## Choose between studies
 
-Sketch where a possibility could win. Include the setup for a reveal or the actual
-details for a comparison. For a local question hold the rest steady. When the premise
-changes, let the copy, sequence and staging follow. If ideas converge, which
-choices fit each idea and which came from the starting file?
-
-Use [the viewer](#compare-exports) or compare at a similar size and level of finish.
-Set the explanations aside. What can you tell at a glance? What feels unmistakably
-like this app? What would you miss from the earlier version? A single sketch can
-settle the question. If only one detail improves, try it in the stronger set.
+[Compare](project.md#keep-the-chosen-direction) at the same scale when there
+is a decision to make. Refer to the user's brief and exclusions. A comparison
+of layer data describes edits, not a preference.
 
 ## Trace the palette
 
@@ -69,10 +90,24 @@ The viewer's **Colour areas** and **Light and dark** simplify this check. Return
 
 ## Compose across the strip
 
-Try the width as [one surface](project.md#build-a-shared-scene) when it helps.
-Account for the gap and for each image seen alone. A reference may suggest a useful
-relationship. Test it with the actual content. Check rights separately. A shared scene
-can connect two states or imply a connection between unrelated events.
+Start each study on [one surface for the whole set](project.md#build-a-shared-scene).
+Mark the cuts. Place the most telling moments from the app wherever they
+give the story shape. Look from the opening to the ending, then back.
+Which relationship holds the set together when the viewer can only see
+a few slides at once?
+
+Move type, screens and illustration together. A contour in the capture can
+carry the eye across a cut. A repeated axis can turn separate views into
+a collection. When that thought ends, let the next scene find its own shape.
+
+When an element reaches a cut, decide whether carrying it across or
+clipping it to its own slide helps the whole composition.
+A device lying across a cut can show a different part of one screen on each
+slide. Move, turn and scale it until each side holds what its headline names.
+Keep crucial words, gestures and identifying details clear
+of cuts. Check each panel alone, the opening group at store spacing and
+the unbroken strip. A shared scene can connect two states or imply a
+connection between unrelated events. Check the meaning against the app.
 
 If an overlap hides a key detail, locate it in the source. [Stage the pair](project.md#sketch-a-pair)
 to test what stays visible. For depth, use the editor to check perspective, material
@@ -88,43 +123,21 @@ If a literal reading misleads, change the art, staging or claim and check again.
 
 ## Make the promise visible
 
-Try [a small preview](#compare-exports) before zooming. Could the picture still read
-the same way without the key feature? Find the words, shape or change that distinguishes
-the product. A small label can reward inspection when the idea already reads clearly.
+Try [a small preview](#compare-exports) before zooming. A chart silhouette can
+say “track your progress” even when the numbers are tiny. If the concept hinges
+on a specific change in score, make that difference clear. Judge each scene
+by the impression it needs to leave, including scenes that work as a group.
 
 ### Test the hierarchy
 
-If meaning depends on zoom, try leading with the result, bringing related states together
-or letting a few words carry the distinction. Preserve enough context to identify the
-subject. [Hide a distraction](project.md#hide-a-layer) and compare at the same size.
-What became clearer? What character or context disappeared? A concept should convey the
-benefit even while the interface is unknown.
+If the intended impression gets lost, try a different crop, a stronger
+contrast in scale or a shift in emphasis. You can [hide a distraction](project.md#hide-a-layer)
+to see what character or context disappears with it.
 
 ## Test the whole strip
 
-Follow the first thing you read, the shape that dominates and where your eye goes
-next. **Any pair** puts distant slides side by side. A familiar arrangement can make
-a change obvious or give the set a rhythm worth keeping across every slide.
-
-Different arrows, underlines or drawings can repeat the same emphasis. Include art
-already in the UI. Hide a later occurrence with its shadow or try the group together.
-Check the whole strip and each image alone. If the subject can carry the emphasis,
-give it that space and compare again. Keep a refrain that earns its return.
-
-Where does the reason to care change? If a stronger story emerges, follow it through.
-If a screen interrupts the idea, try moving or omitting it when length is open.
-Reconnect artwork and recheck the new neighbours.
-
-### Read the ending
-
-Before the last image, what feels settled and what are you waiting for? Reveal it,
-then look away. What would you tell someone about the app? Compare that expectation
-with the real experience. Try the original UI as another set using **Compare picks**.
-
-If they diverge, find the first moment where the impression changed. Test a repair
-there. A final image can resolve a question, surprise or give a quiet pause. It needn't
-introduce another feature. Compare the best versions in sequence. A self-check alone
-cannot establish user preference.
+Inspect [joins](project.md#check-the-joins) and the separate exports at the intended size.
+When editing a shared element, check neighbouring frames too.
 
 ### Compare exports
 
@@ -139,10 +152,12 @@ keep the HTML private. It contains the supplied PNGs.
   usual tools and any notes. Put `--notes` after the width if using both.
   Without a browser, open small copies in order before looking at a contact sheet.
   Already seen the whole set? Treat the comparison as a reread.
-- `node <plugin folder>/cli/design/inspect.mjs document.json` lists shared assets,
-  vector names and identical path or SVG content in `repeats`. Match these and
-  [rotations](project.md#compare-rotations) by slide and layer ID. A name and a
-  path can flag the same layer. Look for visual echoes the reports miss.
+- `node <plugin folder>/cli/design/inspect.mjs document.json` lists `sharedBoxes`
+  across slides even when the words and images differ. It matches layer type,
+  exact [x, y, width, height] and enclosing group boxes before transforms.
+  Check the named layers in the rendered strip. Similar placements can look
+  different and different coordinates can look alike. `repeats` separately
+  lists reused assets, vector names and identical path or SVG content.
 - `node <plugin folder>/cli/design/compare.mjs review.html 1.png 2.png 3.png` embeds the
   local PNGs in a new private HTML file. Append `--against a.png b.png` for another
   study of any length, even a single sketch. **Compare sets** shows all strips at the

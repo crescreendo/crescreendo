@@ -1,18 +1,31 @@
 // Local, read-only measurements. No project URLs, image paths or embedded code are opened.
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { zoomCrop } from './scene.mjs'
 
 const [file, measurements] = process.argv.slice(2)
 if (!file) throw Error('Usage: node inspect.mjs document.json [measurements.json]')
 const read = path => JSON.parse(readFileSync(path, 'utf8'))
 const input = read(file)
 const doc = input.document ?? input
+const bindings = new Map()
+function collectBindings(layers) {
+  for (const layer of layers) {
+    if (layer.type === 'MOCKUP') {
+      const binding = layer.screenBinding
+      const ref = binding?.assetRef ?? (input.manifest?.screenshots ?? input.screenshots)?.[binding?.appImageIndex]
+      if (ref) bindings.set(layer.id,ref)
+    }
+    if (layer.children) collectBindings(layer.children)
+  }
+}
+for (const frame of doc.frames) collectBindings(frame.children)
 const declared = new Set((doc.assets ?? []).map(asset => asset.id))
 const assetId = ref => declared.has(ref) ? ref : ref.replace(/^asset:/, '')
 const { sources = {}, subjects = {}, modelBoxes = {} } = measurements ? read(measurements) : {}
 const pending = new Set(Object.keys(subjects))
 const pendingBoxes = new Set(Object.keys(modelBoxes))
-const crops = [], devices = [], uses = new Map()
+const crops = [], devices = [], uses = new Map(), placements = new Map()
 const round = n => Math.round(n * 1000) / 1000
 
 function tuple(value, length, id) {
@@ -31,9 +44,9 @@ function measure(layer, asset) {
   const [w, h] = tuple([frame.width, frame.height], 2, id)
   const scale = Math.max(w / W, h / H) * (crop?.scale ?? 1)
   if (!(scale > 0 && Number.isFinite(scale))) throw Error('Invalid zoom for ' + id)
-  const width = w / scale, height = h / scale
-  const left = (W - width) * (crop?.x ?? 50) / 100
-  const top = (H - height) * (crop?.y ?? 50) / 100
+  const [left,top,width,height] = layer.presentation?.kind === 'linkedMagnifier'
+    ? zoomCrop(layer,[W,H])
+    : [(W-w/scale)*(crop?.x ?? 50)/100,(H-h/scale)*(crop?.y ?? 50)/100,w/scale,h/scale]
   const right = left + width, bottom = top + height
   entry.sourceRect = [left, top, width, height].map(round)
   entry.sourcePercent = [100 * Math.min(1, width / W), 100 * Math.min(1, height / H)].map(round)
@@ -65,15 +78,22 @@ function measureDevice({ id, device, frame }, slide) {
     heightDeltaPercent: round(100 * (height / atWidth - 1)) }
 }
 
-function walk(layers, slide, inScene = false) {
+// Local frames before rotation, camera and clipping. Equal child coordinates
+// in differently placed groups do not describe the same layout.
+function walk(layers, slide, inScene = false, parents = []) {
   for (const layer of layers) {
     if (layer.visible === false || layer.opacity === 0) continue
     const { id, type, name, frame } = layer
+    const box = [frame.x, frame.y, frame.width, frame.height]
+    const key = JSON.stringify([type, parents, box])
+    if (!placements.has(key)) placements.set(key, { type, parents, box, layers: [] })
+    placements.get(key).layers.push({ slide, id })
     const track = key => {
       if (!uses.has(key)) uses.set(key, [])
       uses.get(key).push({ slide, id, name, size: [frame.width, frame.height].map(round) })
     }
-    const ref = layer.screenBinding?.assetRef ?? layer.assetRef
+    const linked = layer.presentation?.kind === 'linkedMagnifier'
+    const ref = linked ? bindings.get(layer.presentation.sourceLayerId) : layer.screenBinding?.assetRef ?? layer.assetRef
     const assets = new Set()
     if (ref) assets.add(assetId(ref))
     for (const fill of layer.fills ?? []) {
@@ -85,15 +105,19 @@ function walk(layers, slide, inScene = false) {
       const source = layer.svg || layer.path
       if (source) track('geometry:' + createHash('sha256').update(source).digest('hex'))
     }
-    if (type === 'IMAGE' && layer.scaleMode === 'FILL' && !layer.presentation) {
+    if (linked) {
+      const sourceLayerId = layer.presentation.sourceLayerId
+      crops.push({slide, sourceLayerId, ...(ref ? measure(layer,assetId(ref)) : {id,missingSourceBinding:true})})
+    } else if (type === 'IMAGE' && layer.scaleMode === 'FILL' && !layer.presentation) {
       crops.push({ slide, ...measure(layer, assetId(ref)) })
     }
     if (type === 'MOCKUP' && !inScene) devices.push(measureDevice(layer, slide))
-    if (layer.children) walk(layer.children, slide, inScene || Boolean(layer.deviceScene))
+    if (layer.children) walk(layer.children, slide, inScene || Boolean(layer.deviceScene), [...parents, box])
   }
 }
 doc.frames.forEach((frame, i) => walk(frame.children, i + 1))
-if (pending.size) throw Error('No measured FILL image for ' + [...pending].join(', '))
+if (pending.size) throw Error('No measured FILL image or UI Zoom for ' + [...pending].join(', '))
 if (pendingBoxes.size) throw Error('No visible standalone hardware or screen model for ' + [...pendingBoxes].join(', '))
 const repeats = Object.fromEntries([...uses].filter(([, entries]) => entries.length > 1))
-console.log(JSON.stringify({ crops, repeats, devices }, null, 2))
+const sharedBoxes = [...placements.values()].filter(({ layers }) => layers.some(l => l.slide !== layers[0].slide))
+console.log(JSON.stringify({ sharedBoxes, crops, repeats, devices }, null, 2))

@@ -4,9 +4,16 @@ import XCTest
 /// which is how flows store them; rectangles are [x, y, width, height] in points.
 final class Commands {
   /// Bumped when a command or reply changes shape; the Mac-side client refuses a different one.
-  static let protocolVersion = 3
+  static let protocolVersion = 4
   private(set) var finished = false
   private var app: XCUIApplication?
+  private var held: String?
+  /// The app's frame when it was last brought to the front.
+  private var frame = CGRect.zero
+  /// iOS itself: it draws the questions it asks over any app (a permission, a link that opens another app).
+  private let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  /// How the app sits on the screen, measured once per command: each measurement asks the app again.
+  private var placed: (frame: CGRect, turn: Grey.Turn)?
   /// True while a command runs; failures XCTest records meanwhile (`issues`) fail that command.
   private(set) var running = false
   private(set) var issues: [String] = []
@@ -20,6 +27,7 @@ final class Commands {
     let started = Date()
     var result: [String: Any]
     issues = []
+    placed = nil
     running = true
     do {
       result = try route(request.path, request.body)
@@ -36,11 +44,16 @@ final class Commands {
   private func route(_ path: String, _ body: [String: Any]) throws -> [String: Any] {
     switch path {
     case "/health":
-      return ["protocol": Commands.protocolVersion, "app": app?.state == .runningForeground]
+      return ["protocol": Commands.protocolVersion, "pid": ProcessInfo.processInfo.processIdentifier, "app": app?.state == .runningForeground]
     case "/app":
       guard let id = body["bundleId"] as? String else { throw Failure(description: "bundleId required") }
+      let launching = body["launch"] as? Bool ?? false
+      if !launching, let app, held == id, app.state == .runningForeground {
+        return ["state": state(app.state), "frame": rect(app.frame)]
+      }
       let app = XCUIApplication(bundleIdentifier: id)
-      if body["launch"] as? Bool ?? false {
+      leaveToCaller(app)
+      if launching {
         app.launchArguments = body["arguments"] as? [String] ?? []
         app.launchEnvironment = body["environment"] as? [String: String] ?? [:]
         app.launch()
@@ -48,12 +61,23 @@ final class Commands {
         app.activate()
       }
       self.app = app
-      return ["state": state(app.state), "frame": rect(app.frame)]
+      held = id
+      frame = app.frame
+      return ["state": state(app.state), "frame": rect(frame)]
     case "/look":
       // Some apps refuse the tree (agent-device notes kAXErrorIllegalArgument and main-thread timeouts).
       // Then the list is empty and says why; finding falls back to kept pictures.
       let app = try current()
+      // An app that is not in front is suspended and answers nothing: asking it for its elements hangs (12-23, after Home).
+      guard app.state == .runningForeground else {
+        return ["frame": rect(frame), "elements": [], "tree": "unavailable", "treeError": "it is not in front; the next action brings it back"]
+      }
       let frame = rect(app.frame)
+      // A question from iOS takes every touch until it is answered, so it is what the screen offers now.
+      let question = system.alerts.firstMatch
+      if question.exists, let asked = try? elements(question, place: inApp(app, question)) {
+        return ["frame": frame, "elements": asked, "system": true]
+      }
       do {
         return ["frame": frame, "elements": try elements(app)]
       } catch {
@@ -97,6 +121,17 @@ final class Commands {
     return app
   }
 
+  /// Turns off two things XCTest does around every touch. It waits up to 60 s, up to three times a tap, for the
+  /// app's animations to end (12-23, NetNewsWire refreshing); `settle` judges the screen instead. And it answers a
+  /// question iOS asks over the app by itself, "Allow" one time and "Don’t Allow" another (12-23); the caller
+  /// answers it. XCTest keeps both switches to itself, so an Xcode without them behaves as before.
+  private func leaveToCaller(_ app: XCUIApplication) {
+    for (setter, key, value) in [("setIdleAnimationWaitEnabled:", "idleAnimationWaitEnabled", false), ("setDoesNotHandleUIInterruptions:", "doesNotHandleUIInterruptions", true)]
+    where app.responds(to: NSSelectorFromString(setter)) {
+      app.setValue(value, forKey: key)
+    }
+  }
+
   // MARK: Acting
 
   /// Performs one action and reports what the screen did: when it changed (if it did within the reaction
@@ -105,7 +140,7 @@ final class Commands {
   /// (12-01: 12 of 12 on three devices), so this needs no threshold and does not depend on screen size.
   /// Typing reports what it went into and what that field read before and after (`typing`).
   private func act(_ app: XCUIApplication, _ body: [String: Any]) throws -> [String: Any] {
-    let options = Settle(body)
+    let options = Settle(body, tree: body["do"] as? String != "home")
     let reaction = (body["reaction"] as? NSNumber)?.doubleValue ?? 1
     var result: [String: Any] = [:]
     let before = try screen(app)
@@ -229,11 +264,11 @@ final class Commands {
     let threshold: Double
     let tree: Bool
 
-    init(_ body: [String: Any]) {
+    init(_ body: [String: Any], tree: Bool = true) {
       quiet = (body["quiet"] as? NSNumber)?.doubleValue ?? 0.5
       timeout = (body["timeout"] as? NSNumber)?.doubleValue ?? 10
       threshold = (body["threshold"] as? NSNumber)?.doubleValue ?? 0.002
-      tree = body["tree"] as? Bool ?? true
+      self.tree = body["tree"] as? Bool ?? tree
     }
   }
 
@@ -308,12 +343,13 @@ final class Commands {
   // MARK: The element tree
 
   /// Every element with a frame, in tree order, each with its parent's index in the list.
-  private func elements(_ app: XCUIApplication) throws -> [[String: Any]] {
+  /// `place` turns a frame into the app's own space, for elements that are not the app's.
+  private func elements(_ root: XCUIElement, place: (CGRect) -> CGRect = { $0 }) throws -> [[String: Any]] {
     var list: [[String: Any]] = []
     func walk(_ node: XCUIElementSnapshot, parent: Int) {
       var index = parent
       if !node.frame.isEmpty {
-        var item: [String: Any] = ["type": name(node.elementType), "frame": rect(node.frame)]
+        var item: [String: Any] = ["type": name(node.elementType), "frame": rect(place(node.frame))]
         if parent >= 0 { item["parent"] = parent }
         if !node.identifier.isEmpty { item["id"] = node.identifier }
         if !node.label.isEmpty { item["label"] = node.label }
@@ -327,7 +363,7 @@ final class Commands {
       }
       for child in node.children { walk(child, parent: index) }
     }
-    walk(try app.snapshot(), parent: -1)
+    walk(try root.snapshot(), parent: -1)
     return list
   }
 
@@ -359,8 +395,9 @@ final class Commands {
   /// device's portrait framebuffer, turned as the app sits on it.
   private func screen(_ app: XCUIApplication) throws -> Grey {
     guard let image = XCUIScreen.main.screenshot().image.cgImage else { throw Failure(description: "no screenshot") }
-    let frame = app.frame
-    return Grey(image: image, width: Int(frame.width.rounded()), height: Int(frame.height.rounded()), turn: placement(app))
+    let (frame, turn) = placed ?? (app.frame, placement(app))
+    placed = (frame, turn)
+    return Grey(image: image, width: Int(frame.width.rounded()), height: Int(frame.height.rounded()), turn: turn)
   }
 
   /// How the app sits on the device's portrait framebuffer, measured from where its own top edge lands on the
@@ -374,6 +411,21 @@ final class Commands {
     let (dx, dy) = (end.x - start.x, end.y - start.y)
     if abs(dx) >= abs(dy) { return dx >= 0 ? .none : .half }
     return dy > 0 ? .quarter : .threeQuarters
+  }
+
+  /// Over a sideways app, the tree of a question from iOS has its frames on the upright portrait screen, while the
+  /// question asked for its own frame gives it as the app sits (12-23). This is where the tree's frames lie in the app.
+  private func inApp(_ app: XCUIApplication, _ question: XCUIElement) -> (CGRect) -> CGRect {
+    let turn = placement(app), size = app.frame.size
+    guard let listed = try? question.snapshot().frame, rect(listed) != rect(question.frame) else { return { $0 } }
+    return { box in
+      switch turn {
+      case .none: return box
+      case .quarter: return CGRect(x: box.minY, y: size.height - box.maxX, width: box.height, height: box.width)
+      case .threeQuarters: return CGRect(x: size.width - box.maxY, y: box.minX, width: box.height, height: box.width)
+      case .half: return CGRect(x: size.width - box.maxX, y: size.height - box.maxY, width: box.width, height: box.height)
+      }
+    }
   }
 
   // MARK: Values

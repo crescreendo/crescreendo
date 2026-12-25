@@ -28,9 +28,9 @@ Do not fetch or build tools from anywhere else.
 Use the app origin advertised by the connected service, not an origin guessed from a
 web page. The command verifies the local hash and destination, sends binary parts,
 and returns an upload ID without its ticket. Call `finalize_upload` next. Remove the
-temporary ticket file after transfer. The ticket lasts a minute, so a large file may
-outlast it: then repeat `prepare_upload` with the same request ID and resource and run
-the same upload with the new response. It names the parts the server already stored,
+temporary ticket file after transfer. The ticket lasts a minute, so prepare a file or two,
+send them, then prepare the next. If one runs out, repeat `prepare_upload` with the same
+request ID and resource and run the same upload with the new response. It names the parts the server already stored,
 and only the rest are sent. Resume the same operation.
 
 Read a target before changing it. On revision conflict, re-read and reconcile rather
@@ -40,18 +40,16 @@ has priority; wait and retry the same change after the editor is ready.
 
 ## Open the editor
 
-Opening the returned `editorUrl` is part of the task. Use the host's browser tool to
-reuse this document's tab or open one when absent. If no browser tool is available but
-the agent runs on the user's desktop, use its supported URL opener to launch the default
-browser. Do not require Chrome or an already running browser. A remote/headless shell is
-not the user's desktop; if no host capability can open it there, provide the exact editor
-link and ask the user to open it. Reuse that link/tab on retries instead of opening duplicates.
+Open the returned `editorUrl` yourself, where the user can watch it. With a browser beside the
+conversation, use that. In a terminal, open it in the user's own default browser with the
+system's opener (`open` on macOS, `xdg-open` on Linux, `start` on Windows). They approved the
+connection there, so they are usually signed in already. In a remote or headless shell, give
+the user the link to open. Reuse the same tab on retries instead of opening duplicates.
 
-Verify the requested document is loaded with its guest or account access when browser inspection is available.
+Verify the requested document is loaded when browser inspection is available.
 An opener command's success alone does not prove the editor is ready; without inspection,
-use the render job's progress as confirmation. Reuse the browser which approved guest
-access; a copied URL does not carry its private cookie. Account connection tokens do not
-establish a browser account session.
+use the render job's progress as confirmation. The connection's tokens do not sign a
+browser in: the user signs in there with their account.
 
 Open the editor before calling `render_project`; keep the requested document and language
 visible. `execution: editor_browser` requires that authorized editor tab.
@@ -67,14 +65,7 @@ A render succeeds only when all requested frames succeed. Missing fonts, models 
 images are failures, not reasons to substitute silently. Render diagnostics are
 technical observations, not design approval. The editor URL comes from the server.
 
-## Guest and account access
+## Access
 
-`get_capabilities.authentication` is `guest` or `account`. A guest response includes the
-temporary editor URL and document creation permission. The guest can attach one document;
-document reads, revisions, uploads, history and renders remain limited to that work.
-Login transfers its identity without broadening this grant.
-
-`get_project.aiAccess` reports current actions and revision. `login_required` means the
-user must sign in from the editor, for example to save. `guest_session_expired` means
-this work can no longer be accessed. On a rate limit, respect
+`get_project.aiAccess` reports current actions and revision. On a rate limit, respect
 `Retry-After`; polling and token refresh do not extend a session's lifetime.

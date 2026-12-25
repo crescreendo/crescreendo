@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Crescreendo CLI 0.1.0 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
+// Crescreendo CLI 0.2.0 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
 // bundled by esbuild without minifying. The image library sharp is loaded from ../node_modules.
 var __defProp = Object.defineProperty;
 var __export = (target2, all) => {
@@ -8,8 +8,9 @@ var __export = (target2, all) => {
 };
 
 // packages/cli/src/public-cli.ts
+import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { basename as basename4, dirname as dirname8, resolve as resolve10 } from "node:path";
+import { basename as basename4, dirname as dirname9, resolve as resolve10 } from "node:path";
 
 // packages/cli/src/files.ts
 import { createHash } from "node:crypto";
@@ -42,20 +43,20 @@ async function projectPath(root, path2, create) {
         if (e.code !== "EEXIST") throw e;
       });
     }
-    const stat7 = await lstat(current).catch((e) => {
+    const stat8 = await lstat(current).catch((e) => {
       if (create && index === parts.length - 1 && e.code === "ENOENT") return null;
       throw e;
     });
-    if (stat7?.isSymbolicLink()) throw new Error("porting-symlink-disallowed");
-    if (stat7 && !(index === parts.length - 1 ? stat7.isFile() : stat7.isDirectory())) throw new Error("porting-path-invalid");
+    if (stat8?.isSymbolicLink()) throw new Error("porting-symlink-disallowed");
+    if (stat8 && !(index === parts.length - 1 ? stat8.isFile() : stat8.isDirectory())) throw new Error("porting-path-invalid");
   }
   return current;
 }
 async function readProjectFile(root, path2, expectedHash, maxBytes = FILE_LIMIT) {
   const file2 = await open(await projectPath(root, path2, false), constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    const stat7 = await file2.stat();
-    if (!stat7.isFile() || stat7.size > maxBytes) throw new Error("porting-file-too-large-or-invalid");
+    const stat8 = await file2.stat();
+    if (!stat8.isFile() || stat8.size > maxBytes) throw new Error("porting-file-too-large-or-invalid");
     const bytes = await file2.readFile();
     if (bytes.length > maxBytes) throw new Error("porting-file-too-large-or-invalid");
     if (expectedHash && sha256(bytes) !== expectedHash) throw new Error("porting-file-hash-mismatch");
@@ -807,10 +808,10 @@ function cached(getter) {
 function nullish(input2) {
   return input2 === null || input2 === void 0;
 }
-function cleanRegex(source2) {
-  const start = source2.startsWith("^") ? 1 : 0;
-  const end = source2.endsWith("$") ? source2.length - 1 : source2.length;
-  return source2.slice(start, end);
+function cleanRegex(source3) {
+  const start = source3.startsWith("^") ? 1 : 0;
+  const end = source3.endsWith("$") ? source3.length - 1 : source3.length;
+  return source3.slice(start, end);
 }
 function floatSafeRemainder(val, step) {
   const ratio = val / step;
@@ -878,28 +879,28 @@ function putProp(target2, key, value) {
   else
     target2[key] = value;
 }
-function mirrorShape(target2, source2, keys, wrap) {
-  const raw = sourceShape(source2);
+function mirrorShape(target2, source3, keys, wrap) {
+  const raw = sourceShape(source3);
   for (const key of keys) {
     const desc = Object.getOwnPropertyDescriptor(raw, key);
     if (!desc.enumerable)
       continue;
     if (desc.get) {
       deferProp(target2, key, () => {
-        const value = source2._zod.def.shape[key];
+        const value = source3._zod.def.shape[key];
         return wrap ? wrap(value, key) : value;
       });
     } else
       putProp(target2, key, wrap ? wrap(desc.value, key) : desc.value);
   }
 }
-function mirrorProps(target2, source2) {
-  for (const key of Reflect.ownKeys(source2)) {
-    const desc = Object.getOwnPropertyDescriptor(source2, key);
+function mirrorProps(target2, source3) {
+  for (const key of Reflect.ownKeys(source3)) {
+    const desc = Object.getOwnPropertyDescriptor(source3, key);
     if (!desc.enumerable)
       continue;
     if (desc.get)
-      deferProp(target2, key, () => source2[key]);
+      deferProp(target2, key, () => source3[key]);
     else
       putProp(target2, key, desc.value);
   }
@@ -2124,8 +2125,8 @@ var creditCard = /^\d(?:[ -]?\d){11,18}$/;
 var currencyCode = /^(?:AED|AFN|ALL|AMD|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BHD|BIF|BMD|BND|BOB|BOV|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHE|CHF|CHW|CLF|CLP|CNY|COP|COU|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MXV|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|USN|UYI|UYU|UYW|UZS|VED|VES|VND|VUV|WST|XAD|XAF|XAG|XAU|XBA|XBB|XBC|XBD|XCD|XCG|XDR|XOF|XPD|XPF|XPT|XSU|XTS|XUA|XXX|YER|ZAR|ZMW|ZWG)$/;
 var iban = /^[A-Z]{2}(?!00|01|99)\d{2}[A-Z0-9]{11,30}$/;
 var dateSource = `(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))`;
-function anchor(source2) {
-  return new RegExp(`^${source2}$`);
+function anchor(source3) {
+  return new RegExp(`^${source3}$`);
 }
 var date = /* @__PURE__ */ anchor(dateSource);
 function timeSource(args) {
@@ -4976,11 +4977,11 @@ var $ZodTemplateLiteral = /* @__PURE__ */ $constructor("$ZodTemplateLiteral", (i
   const regexParts = [];
   for (const part of def.parts) {
     if (typeof part === "object" && part !== null) {
-      const source2 = partPattern(part);
-      if (!source2) {
+      const source3 = partPattern(part);
+      if (!source3) {
         throw new Error(`Invalid template literal part, no pattern found: ${[...part._zod.traits].shift()}`);
       }
-      regexParts.push(cleanRegex(source2));
+      regexParts.push(cleanRegex(source3));
     } else if (part === null || primitiveTypes.has(typeof part)) {
       regexParts.push(escapeRegex(`${part}`));
     } else {
@@ -13106,9 +13107,9 @@ function withParser(schema, parser) {
     installCompiledUserMethods(clone2, schema, parser);
   return clone2;
 }
-function installCompiledUserMethods(target2, source2, parser) {
+function installCompiledUserMethods(target2, source3, parser) {
   const targetAny = target2;
-  const sourceAny = source2;
+  const sourceAny = source3;
   if (typeof sourceAny.safeParse === "function") {
     const originalSafeParse = sourceAny.safeParse;
     targetAny.safeParse = (data, params) => {
@@ -15711,10 +15712,10 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
 
 // node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target2, ...sources) {
-  for (const source2 of sources) {
-    for (const key of Reflect.ownKeys(source2)) {
-      if (Object.prototype.propertyIsEnumerable.call(source2, key)) {
-        assignProp(target2, key, source2[key]);
+  for (const source3 of sources) {
+    for (const key of Reflect.ownKeys(source3)) {
+      if (Object.prototype.propertyIsEnumerable.call(source3, key)) {
+        assignProp(target2, key, source3[key]);
       }
     }
   }
@@ -19601,7 +19602,7 @@ function visit(schema, fnOrHandlers) {
     return h ? h(node2, rewritten) : node2;
   };
   const cache2 = /* @__PURE__ */ new Map();
-  function run8(s) {
+  function run10(s) {
     const cached2 = cache2.get(s);
     if (cached2 === RESOLVING) {
       return new $ZodLazy({
@@ -19627,21 +19628,21 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newShape = {};
         for (const k of keys) {
-          const mapped = run8(oldShape[k]);
+          const mapped = run10(oldShape[k]);
           if (mapped !== oldShape[k])
             changed = true;
           newShape[k] = mapped;
         }
         let newCatchall = def.catchall;
         if (def.catchall) {
-          newCatchall = run8(def.catchall);
+          newCatchall = run10(def.catchall);
           if (newCatchall !== def.catchall)
             changed = true;
         }
         return changed ? clone(s, { ...def, shape: newShape, catchall: newCatchall }) : s;
       }
       case "array": {
-        const mapped = run8(def.element);
+        const mapped = run10(def.element);
         return mapped === def.element ? s : clone(s, { ...def, element: mapped });
       }
       case "tuple": {
@@ -19649,14 +19650,14 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newItems = [];
         for (const item of oldItems) {
-          const mapped = run8(item);
+          const mapped = run10(item);
           if (mapped !== item)
             changed = true;
           newItems.push(mapped);
         }
         let newRest = def.rest;
         if (def.rest) {
-          newRest = run8(def.rest);
+          newRest = run10(def.rest);
           if (newRest !== def.rest)
             changed = true;
         }
@@ -19664,12 +19665,12 @@ function visit(schema, fnOrHandlers) {
       }
       case "record":
       case "map": {
-        const newKey = run8(def.keyType);
-        const newVal = run8(def.valueType);
+        const newKey = run10(def.keyType);
+        const newVal = run10(def.valueType);
         return newKey === def.keyType && newVal === def.valueType ? s : clone(s, { ...def, keyType: newKey, valueType: newVal });
       }
       case "set": {
-        const newVal = run8(def.valueType);
+        const newVal = run10(def.valueType);
         return newVal === def.valueType ? s : clone(s, { ...def, valueType: newVal });
       }
       case "union": {
@@ -19677,7 +19678,7 @@ function visit(schema, fnOrHandlers) {
         let changed = false;
         const newOptions = [];
         for (const opt of oldOptions) {
-          const mapped = run8(opt);
+          const mapped = run10(opt);
           if (mapped !== opt)
             changed = true;
           newOptions.push(mapped);
@@ -19685,8 +19686,8 @@ function visit(schema, fnOrHandlers) {
         return changed ? clone(s, { ...def, options: newOptions }) : s;
       }
       case "intersection": {
-        const newLeft = run8(def.left);
-        const newRight = run8(def.right);
+        const newLeft = run10(def.left);
+        const newRight = run10(def.right);
         return newLeft === def.left && newRight === def.right ? s : clone(s, { ...def, left: newLeft, right: newRight });
       }
       case "optional":
@@ -19698,23 +19699,23 @@ function visit(schema, fnOrHandlers) {
       case "nonoptional":
       case "promise":
       case "success": {
-        const newInner = run8(def.innerType);
+        const newInner = run10(def.innerType);
         return newInner === def.innerType ? s : clone(s, { ...def, innerType: newInner });
       }
       case "pipe": {
-        const newIn = run8(def.in);
-        const newOut = run8(def.out);
+        const newIn = run10(def.in);
+        const newOut = run10(def.out);
         return newIn === def.in && newOut === def.out ? s : clone(s, { ...def, in: newIn, out: newOut });
       }
       case "function": {
-        const newInput = run8(def.input);
-        const newOutput = run8(def.output);
+        const newInput = run10(def.input);
+        const newOutput = run10(def.output);
         return newInput === def.input && newOutput === def.output ? s : clone(s, { ...def, input: newInput, output: newOutput });
       }
       case "lazy": {
         const original = def.getter;
         const { _cachedInner, ...rest } = def;
-        return clone(s, { ...rest, getter: () => run8(original()) });
+        return clone(s, { ...rest, getter: () => run10(original()) });
       }
       // A leaf by choice: `parts` are regex fragments, not data positions.
       case "template_literal":
@@ -19745,7 +19746,7 @@ function visit(schema, fnOrHandlers) {
       }
     }
   }
-  return run8(schema);
+  return run10(schema);
 }
 
 // node_modules/zod/v4/classic/deep-partial.js
@@ -19822,8 +19823,8 @@ async function readRaster(path2) {
   const handle = await open3(path2, "r");
   let bytes;
   try {
-    const stat7 = await handle.stat();
-    if (!stat7.isFile() || stat7.size > 25 * 1024 * 1024) throw new Error("source-too-large-or-invalid");
+    const stat8 = await handle.stat();
+    if (!stat8.isFile() || stat8.size > 25 * 1024 * 1024) throw new Error("source-too-large-or-invalid");
     bytes = await handle.readFile();
   } finally {
     await handle.close();
@@ -20038,7 +20039,7 @@ var assetSpecSchema = external_exports.strictObject({
 });
 async function registerImageAsset(input2) {
   const spec = assetSpecSchema.parse(input2.spec);
-  for (const source2 of spec.sources) await readProjectFile(input2.directory, source2.file, source2.sha256);
+  for (const source3 of spec.sources) await readProjectFile(input2.directory, source3.file, source3.sha256);
   const image = await readRaster(input2.file);
   const hash2 = sha256(image.bytes);
   const file2 = `assets/${hash2}.${image.format}`;
@@ -20063,12 +20064,12 @@ async function registerImageAsset(input2) {
 import sharp3 from "sharp";
 
 // packages/cli/src/pixel-comparison.ts
-function comparePixels(source2, rendered, exclusions = []) {
-  if (source2.width !== rendered.width || source2.height !== rendered.height) throw new Error("comparison-dimensions-differ");
-  const { width, height } = source2;
-  if (source2.data.length !== width * height * 4 || rendered.data.length !== source2.data.length) throw new Error("comparison-invalid-pixels");
+function comparePixels(source3, rendered, exclusions = []) {
+  if (source3.width !== rendered.width || source3.height !== rendered.height) throw new Error("comparison-dimensions-differ");
+  const { width, height } = source3;
+  if (source3.data.length !== width * height * 4 || rendered.data.length !== source3.data.length) throw new Error("comparison-invalid-pixels");
   for (const r of exclusions) if (![r.x, r.y, r.width, r.height].every(Number.isInteger) || r.x < 0 || r.y < 0 || r.width <= 0 || r.height <= 0 || r.x + r.width > width || r.y + r.height > height) throw new Error("comparison-invalid-exclusion");
-  const diff = new Uint8ClampedArray(source2.data.length);
+  const diff = new Uint8ClampedArray(source3.data.length);
   let compared = 0, excluded = 0, absoluteError = 0, changed = 0;
   for (let y = 0; y < height; y++) for (let x2 = 0; x2 < width; x2++) {
     const i2 = (y * width + x2) * 4;
@@ -20081,7 +20082,7 @@ function comparePixels(source2, rendered, exclusions = []) {
     compared++;
     let max2 = 0;
     for (let c = 0; c < 3; c++) {
-      const a = source2.data[i2 + c] * source2.data[i2 + 3] / 255 + 255 - source2.data[i2 + 3];
+      const a = source3.data[i2 + c] * source3.data[i2 + 3] / 255 + 255 - source3.data[i2 + 3];
       const b = rendered.data[i2 + c] * rendered.data[i2 + 3] / 255 + 255 - rendered.data[i2 + 3];
       const delta = Math.abs(a - b);
       diff[i2 + c] = delta;
@@ -20096,23 +20097,23 @@ function comparePixels(source2, rendered, exclusions = []) {
 
 // packages/cli/src/comparison.ts
 async function compareImages(input2) {
-  const [source2, rendered] = await Promise.all([readRaster(input2.source), readRaster(input2.rendered)]);
-  if (source2.width !== rendered.width || source2.height !== rendered.height) throw new Error("comparison-dimensions-differ");
-  const planes = await Promise.all([source2, rendered].map(async (raster2) => {
+  const [source3, rendered] = await Promise.all([readRaster(input2.source), readRaster(input2.rendered)]);
+  if (source3.width !== rendered.width || source3.height !== rendered.height) throw new Error("comparison-dimensions-differ");
+  const planes = await Promise.all([source3, rendered].map(async (raster2) => {
     const { data, info } = await sharp3(raster2.bytes).toColourspace("srgb").ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     return { width: info.width, height: info.height, data: new Uint8ClampedArray(data) };
   }));
   const { diff, ...metrics } = comparePixels(planes[0], planes[1], input2.exclusions);
   const diffBytes = await sharp3(Buffer.from(diff), { raw: { width: metrics.width, height: metrics.height, channels: 4 } }).png().toBuffer();
-  const sourceFile = `images/${sha256(source2.bytes)}.${source2.format}`;
+  const sourceFile = `images/${sha256(source3.bytes)}.${source3.format}`;
   const renderFile = `images/${sha256(rendered.bytes)}.${rendered.format}`;
   const diffFile = `images/${sha256(diffBytes)}.png`;
-  await writeProjectFile(input2.directory, sourceFile, source2.bytes);
+  await writeProjectFile(input2.directory, sourceFile, source3.bytes);
   await writeProjectFile(input2.directory, renderFile, rendered.bytes);
   await writeProjectFile(input2.directory, diffFile, diffBytes);
   const artifact = {
     schemaVersion: 1,
-    source: { file: sourceFile, sha256: sha256(source2.bytes) },
+    source: { file: sourceFile, sha256: sha256(source3.bytes) },
     rendered: { file: renderFile, sha256: sha256(rendered.bytes) },
     diff: { file: diffFile, sha256: sha256(diffBytes) },
     exclusions: input2.exclusions ?? [],
@@ -21041,8 +21042,8 @@ var designDocumentSchema = external_exports.object({
   if (groupId) context.addIssue({ code: "custom", message: `Device scene ${groupId} requires regeneration before changing its pose or raster attachments.`, path: ["frames"] });
 });
 function designTextStyleFromToken(id, token) {
-  const { name, role, variant, source: source2, style } = token.$extensions.crescreendo;
-  return { id, name, role, variant, typography: style, source: source2 };
+  const { name, role, variant, source: source3, style } = token.$extensions.crescreendo;
+  return { id, name, role, variant, typography: style, source: source3 };
 }
 function documentTextStyles(document) {
   return Object.entries(document.tokens?.typography ?? {}).map(([name, token]) => designTextStyleFromToken(textStyleIdFromTokenName(name), token));
@@ -21068,7 +21069,7 @@ function resolveMockupModelId(device) {
 // packages/cli/src/app-flow.ts
 var APP_FLOW_FORMAT = "crescreendo.app-flow-1";
 var DEVICE_ORIENTATIONS = ["portrait", "landscapeLeft", "landscapeRight"];
-var APP_FLOW_MAX_BYTES = 256 * 1024;
+var APP_FLOW_MAX_BYTES = 4 * 1024 * 1024;
 var share = external_exports.number().min(0).max(1);
 var point = external_exports.tuple([share, share]);
 var box = external_exports.tuple([share, share, share, share]);
@@ -21095,6 +21096,8 @@ var common = {
   rest: external_exports.number().min(0).max(60).describe("Seconds to stay on the screen once it has settled."),
   show: external_exports.boolean().optional().describe("This screen must be offered as a still."),
   note: external_exports.string().min(1).max(500).optional().describe("What this screen shows and why it matters."),
+  section: external_exports.string().trim().min(1).max(60).optional().describe("What the user does or gets in this part of the walk. Steps in a row with the same one are one section."),
+  best: external_exports.boolean().optional().describe("This screen shows its section best."),
   seen: seenSchema.optional()
 };
 var flowStepSchema = external_exports.discriminatedUnion("do", [
@@ -21104,27 +21107,28 @@ var flowStepSchema = external_exports.discriminatedUnion("do", [
   external_exports.object({ do: external_exports.literal("swipe"), from: point, to: point, seconds: external_exports.number().min(0.01).max(5), ...common }).strict(),
   external_exports.object({ do: external_exports.literal("type"), text: external_exports.string().min(1).max(500), ...common }).strict(),
   external_exports.object({ do: external_exports.literal("home"), ...common }).strict(),
+  external_exports.object({ do: external_exports.literal("back"), ...common }).strict().describe("Android's own way back."),
   external_exports.object({ do: external_exports.literal("openUrl"), url: external_exports.string().min(1).max(2e3), ...common }).strict(),
   external_exports.object({ do: external_exports.literal("wait"), seconds: external_exports.number().min(0.1).max(60), ...common }).strict()
 ]);
 var appFlowSchema = external_exports.object({
   format: external_exports.literal(APP_FLOW_FORMAT),
   app: external_exports.object({
-    platform: external_exports.literal("ios"),
-    bundleId: external_exports.string().min(1).max(200),
+    platform: external_exports.enum(["ios", "android"]),
+    bundleId: external_exports.string().min(1).max(200).describe("Bundle id, or application id on Android."),
     name: external_exports.string().min(1).max(200).optional()
   }).strict(),
   device: external_exports.object({ name: external_exports.string().min(1).max(100), os: external_exports.string().max(20) }).strict().describe("Where the flow was recorded."),
   orientation: external_exports.enum(DEVICE_ORIENTATIONS).describe("Orientation the app was shown in; a replay turns the device the same way first."),
-  language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).describe("AppleLanguages value the app ran with."),
-  locale: external_exports.string().regex(/^[a-z]{2,3}(?:_[A-Za-z0-9]{2,8})*$/).describe("AppleLocale value the app ran with."),
+  language: external_exports.string().regex(/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/).describe("Language the app ran in (AppleLanguages value on iOS)."),
+  locale: external_exports.string().regex(/^[a-z]{2,3}(?:_[A-Za-z0-9]{2,8})*$/).describe("Locale the app ran in (AppleLocale value on iOS)."),
   launchArguments: external_exports.array(external_exports.string().max(500)).max(40),
   permissions: external_exports.array(external_exports.string().min(1).max(40)).max(20),
   setup: external_exports.object({
     directory: external_exports.string().min(1).max(300).optional().describe("Folder beside the flow whose contents are copied into the app data container before launch."),
     notes: external_exports.string().min(1).max(2e3).optional().describe("How the sample data was made, so another Mac can make it again.")
   }).strict().optional(),
-  steps: external_exports.array(flowStepSchema).max(200)
+  steps: external_exports.array(flowStepSchema)
 }).strict();
 var flowFileText = (flow) => JSON.stringify(flow, null, 2) + "\n";
 function parseAppFlow(value) {
@@ -21134,8 +21138,6 @@ function parseAppFlow(value) {
     throw new Error(`invalid-flow
 ${problems.join("\n")}`);
   }
-  const bytes = Buffer.byteLength(flowFileText(result.data));
-  if (bytes > APP_FLOW_MAX_BYTES) throw new Error(`flow-too-large: ${bytes} bytes (limit ${APP_FLOW_MAX_BYTES}); remove steps you do not need`);
   const ids = /* @__PURE__ */ new Set();
   for (const step of result.data.steps) {
     if (ids.has(step.id)) throw new Error(`invalid-flow
@@ -21149,20 +21151,34 @@ var appRunSchema = external_exports.object({
   format: external_exports.literal(APP_RUN_FORMAT),
   device: appFlowSchema.shape.device,
   language: appFlowSchema.shape.language.optional(),
-  orientation: appFlowSchema.shape.orientation.optional().describe("How the app was shown; the recording is the portrait framebuffer, so a landscape take is sideways."),
+  orientation: appFlowSchema.shape.orientation.optional().describe("How the app was shown; the recording is the portrait framebuffer, so a landscape take is sideways. Left out where the recording stands upright, as Android's does."),
   flow: external_exports.string().min(1).max(600).optional().describe("The flow file, relative to the take."),
   startedAt: external_exports.iso.datetime(),
   steps: external_exports.array(external_exports.object({
     id: common.id,
-    do: external_exports.enum(["launch", "tap", "longPress", "swipe", "type", "home", "openUrl", "wait"]),
+    do: external_exports.enum(["launch", "tap", "longPress", "swipe", "type", "home", "back", "openUrl", "wait"]),
     at: external_exports.number().min(0).describe("When the step began."),
     settled: external_exports.number().min(0).nullable().describe("When the screen came to rest after it."),
     reacted: external_exports.number().min(0).nullable().optional(),
     shot: external_exports.string().min(1).max(600).optional().describe("Lossless screenshot of the settled screen, relative to the take."),
-    note: common.note
-  }).strict()).max(200),
+    note: common.note,
+    section: common.section,
+    best: external_exports.number().min(0).optional().describe("Seconds into the recording: the frame that shows the section best.")
+  }).strict()),
   stopped: external_exports.object({ at: external_exports.number().min(0), reason: external_exports.string().max(200).optional() }).strict().optional()
 }).strict();
+var unnamedSince = (flow) => flow.steps.find((step) => !step.section)?.id;
+function nameSection(flow, { name, best, to }) {
+  const from = flow.steps.findIndex((step) => !step.section);
+  if (from < 0) throw new Error("nothing-to-name: every step is in a section already");
+  let end = from;
+  while (flow.steps[end + 1] && !flow.steps[end + 1].section) end++;
+  const open7 = flow.steps.slice(from, end + 1).map((step) => step.id);
+  if (to !== void 0 && !open7.includes(to)) throw new Error(`to-not-open: ${to} is not one of the steps without a section: ${open7.join(", ")}`);
+  const steps = to === void 0 ? open7 : open7.slice(0, open7.indexOf(to) + 1);
+  if (!best.length || best.some((id) => !steps.includes(id))) throw new Error(`best-required: give --best the step whose screen shows this section best, from ${steps.join(", ")}`);
+  return { steps, flow: { ...flow, steps: flow.steps.map((step) => !steps.includes(step.id) ? step : { ...step, section: name, ...best.includes(step.id) ? { best: true, show: true } : {} }) } };
+}
 function nextStepId(flow) {
   let highest = 0;
   for (const step of flow.steps) {
@@ -21365,11 +21381,11 @@ function inspectProjectDocument(document, project, host) {
         if (layer.textStyleId && !textStyle) issue2("unknown-text-style", `${at}.textStyleId`, layer.textStyleId, subject);
         const base = { ...textStyle?.typography, ...layer.styleOverrides, ...layer.style };
         font(base, layer.characters, `${at}.style`, subject);
-        layer.styleRuns?.forEach((run8, runIndex) => {
+        layer.styleRuns?.forEach((run10, runIndex) => {
           const runAt = `${at}.styleRuns.${runIndex}`;
-          if (run8.start > run8.end || run8.end > layer.characters.length) issue2("invalid-text-range", runAt, "Run is outside the text", subject);
-          paints(run8.fills, `${runAt}.fills`, subject);
-          font({ ...base, ...run8.style }, layer.characters.slice(run8.start, run8.end), `${runAt}.style`, subject);
+          if (run10.start > run10.end || run10.end > layer.characters.length) issue2("invalid-text-range", runAt, "Run is outside the text", subject);
+          paints(run10.fills, `${runAt}.fills`, subject);
+          font({ ...base, ...run10.style }, layer.characters.slice(run10.start, run10.end), `${runAt}.style`, subject);
         });
       }
     });
@@ -21382,8 +21398,8 @@ function inspectProjectDocument(document, project, host) {
     visit2(frame.children, `${at}.children`, index);
   });
   for (const link3 of links) {
-    const source2 = nodes.get(link3.source);
-    if (!source2 || source2.type !== "MOCKUP") issue2("invalid-linked-source", link3.path, link3.source, link3.subject);
+    const source3 = nodes.get(link3.source);
+    if (!source3 || source3.type !== "MOCKUP") issue2("invalid-linked-source", link3.path, link3.source, link3.subject);
   }
   return issues;
 }
@@ -21399,21 +21415,21 @@ var ProjectConflictError = class extends Error {
   expectedRevision;
   actualRevision;
 };
-async function readProject(directory) {
-  const manifestBytes = await readProjectFile(directory, "project.json");
+async function readProject(directory2) {
+  const manifestBytes = await readProjectFile(directory2, "project.json");
   const manifest = projectManifestSchema.parse(JSON.parse(manifestBytes.toString("utf8")));
   assertManifestFiles(manifest);
-  const documentBytes = await readProjectFile(directory, manifest.document.path, manifest.document.sha256);
+  const documentBytes = await readProjectFile(directory2, manifest.document.path, manifest.document.sha256);
   if (documentBytes.length !== manifest.document.bytes) throw new Error("document-size-mismatch");
   const document = parseProjectDocument(JSON.parse(documentBytes.toString("utf8")));
   return { manifest, document, revision: sha256(manifestBytes) };
 }
-async function inspectFiles(directory, manifest) {
+async function inspectFiles(directory2, manifest) {
   const issues = [];
   let size = 0;
   for (const file2 of assertManifestFiles(manifest)) {
     try {
-      const bytes = await readProjectFile(directory, file2.path, file2.sha256);
+      const bytes = await readProjectFile(directory2, file2.path, file2.sha256);
       if (bytes.length !== file2.bytes) throw new Error("file-size-mismatch");
       size += bytes.length;
       if (size > PROJECT_LIMIT) throw new Error("project-too-large");
@@ -21427,12 +21443,12 @@ async function inspectFiles(directory, manifest) {
   }
   return issues;
 }
-async function checkProject(directory) {
+async function checkProject(directory2) {
   try {
-    const snapshot = await readProject(directory);
+    const snapshot = await readProject(directory2);
     const issues = [
       ...inspectProjectDocument(snapshot.document, snapshot.manifest),
-      ...await inspectFiles(directory, snapshot.manifest)
+      ...await inspectFiles(directory2, snapshot.manifest)
     ];
     return {
       ok: issues.length === 0,
@@ -21458,9 +21474,9 @@ async function checkProject(directory) {
     }] };
   }
 }
-async function withWriteLock(directory, operation) {
-  await mkdir2(directory, { recursive: true });
-  const path2 = await projectPath(directory, ".porting-write.lock", true);
+async function withWriteLock(directory2, operation) {
+  await mkdir2(directory2, { recursive: true });
+  const path2 = await projectPath(directory2, ".porting-write.lock", true);
   const lock = await open4(path2, constants2.O_CREAT | constants2.O_EXCL | constants2.O_WRONLY | constants2.O_NOFOLLOW, 384).catch((error62) => {
     if (error62.code === "EEXIST") throw new Error("project-write-locked: another writer or an interrupted save; do not remove while a writer is running");
     throw error62;
@@ -21473,26 +21489,26 @@ async function withWriteLock(directory, operation) {
     await unlink2(path2);
   }
 }
-async function currentRevision(directory) {
+async function currentRevision(directory2) {
   try {
-    return sha256(await readProjectFile(directory, "project.json"));
+    return sha256(await readProjectFile(directory2, "project.json"));
   } catch (error62) {
     if (error62.code === "ENOENT") return null;
     throw error62;
   }
 }
-async function syncDirectory(directory) {
-  const handle = await open4(directory, constants2.O_RDONLY);
+async function syncDirectory(directory2) {
+  const handle = await open4(directory2, constants2.O_RDONLY);
   try {
     await handle.sync();
   } finally {
     await handle.close();
   }
 }
-async function commitManifest(directory, manifest, expectedRevision) {
+async function commitManifest(directory2, manifest, expectedRevision) {
   const bytes = JSON.stringify(manifest, null, 2) + "\n";
   if (Buffer.byteLength(bytes) > FILE_LIMIT) throw new Error("project-manifest-too-large");
-  const temporary = await projectPath(directory, `.porting-${randomUUID2()}.tmp`, true);
+  const temporary = await projectPath(directory2, `.porting-${randomUUID2()}.tmp`, true);
   const handle = await open4(temporary, "wx", 384);
   try {
     try {
@@ -21501,10 +21517,10 @@ async function commitManifest(directory, manifest, expectedRevision) {
     } finally {
       await handle.close();
     }
-    const actual = await currentRevision(directory);
+    const actual = await currentRevision(directory2);
     if (actual !== expectedRevision) throw new ProjectConflictError(expectedRevision, actual);
-    await rename(temporary, await projectPath(directory, "project.json", true));
-    await syncDirectory(directory);
+    await rename(temporary, await projectPath(directory2, "project.json", true));
+    await syncDirectory(directory2);
   } finally {
     await unlink2(temporary).catch((error62) => {
       if (error62.code !== "ENOENT") throw error62;
@@ -22721,22 +22737,22 @@ function inspectArchive(bytes) {
     if (next > end || flags & 1 || ![0, 8].includes(compression)) throw new Error("archive-unsupported-entry");
     const rawName = bytes.subarray(at + 46, at + 46 + nameLength);
     const name = new TextDecoder("utf-8", { fatal: true }).decode(rawName);
-    const directory = name.endsWith("/");
-    assertProjectPath(directory ? name.slice(0, -1) : name);
+    const directory2 = name.endsWith("/");
+    assertProjectPath(directory2 ? name.slice(0, -1) : name);
     const key = name.replace(/\/$/, "").normalize("NFC").toLowerCase();
     if (names.has(key)) throw new Error("archive-duplicate-path");
     names.add(key);
     const unixType = u32(bytes, at + 38) >>> 16 & 61440;
-    if (unixType && unixType !== (directory ? 16384 : 32768)) throw new Error("archive-symlink-or-special-file");
+    if (unixType && unixType !== (directory2 ? 16384 : 32768)) throw new Error("archive-symlink-or-special-file");
     const uncompressed = u32(bytes, at + 24), compressed = u32(bytes, at + 20);
     total += uncompressed;
-    if (uncompressed > FILE_LIMIT || total > PROJECT_LIMIT || directory && uncompressed) throw new Error("archive-expansion-too-large");
+    if (uncompressed > FILE_LIMIT || total > PROJECT_LIMIT || directory2 && uncompressed) throw new Error("archive-expansion-too-large");
     const offset = u32(bytes, at + 42);
     if (offset + 30 > start || u32(bytes, offset) !== 67324752) throw new Error("archive-invalid-local-header");
     const localNameLength = u162(bytes, offset + 26), localExtraLength = u162(bytes, offset + 28);
     const body = offset + 30 + localNameLength + localExtraLength;
     if (body + compressed > start || (localNameLength !== rawName.length || !bytes.subarray(offset + 30, offset + 30 + localNameLength).every((byte, index) => byte === rawName[index])) || u162(bytes, offset + 6) !== flags || u162(bytes, offset + 8) !== compression) throw new Error("archive-header-mismatch");
-    entries.set(name, { size: uncompressed, compressed, crc: u32(bytes, at + 16), directory });
+    entries.set(name, { size: uncompressed, compressed, crc: u32(bytes, at + 16), directory: directory2 });
     at = next;
   }
   if (at !== end) throw new Error("archive-directory-size-mismatch");
@@ -22792,12 +22808,12 @@ function decodeProjectArchive(bytes) {
 
 // packages/cli/src/project-archive.ts
 var ARCHIVE_LIMIT2 = PROJECT_LIMIT;
-async function packProject(directory, destination) {
-  const snapshot = await readProject(directory);
+async function packProject(directory2, destination) {
+  const snapshot = await readProject(directory2);
   const files2 = /* @__PURE__ */ Object.create(null);
-  files2["project.json"] = await readProjectFile(directory, "project.json", snapshot.revision);
+  files2["project.json"] = await readProjectFile(directory2, "project.json", snapshot.revision);
   for (const file2 of assertManifestFiles(snapshot.manifest)) {
-    const bytes = await readProjectFile(directory, file2.path, file2.sha256);
+    const bytes = await readProjectFile(directory2, file2.path, file2.sha256);
     if (bytes.length !== file2.bytes) throw new Error(`file-size-mismatch:${file2.path}`);
     files2[file2.path] = bytes;
   }
@@ -22891,29 +22907,202 @@ async function uploadCloudResource(input2) {
 }
 
 // packages/cli/src/keyframe-video.ts
-import { execFile as execFile2 } from "node:child_process";
-import { promisify as promisify2 } from "node:util";
-import { copyFile, mkdir as mkdir3, mkdtemp as mkdtemp2, readFile, readdir as readdir2, rm as rm3, writeFile } from "node:fs/promises";
+import { execFile as execFile3 } from "node:child_process";
+import { promisify as promisify3 } from "node:util";
+import { copyFile, mkdir as mkdir4, mkdtemp as mkdtemp2, readFile, readdir as readdir3, rm as rm4, writeFile as writeFile2 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname as dirname4, join as join4, resolve as resolve3 } from "node:path";
+import { dirname as dirname4, join as join5, resolve as resolve3 } from "node:path";
 import sharp5 from "sharp";
 
 // packages/cli/src/simulator.ts
-import { execFile } from "node:child_process";
-import { rm as rm2 } from "node:fs/promises";
+import { execFile as execFile2 } from "node:child_process";
+import { rm as rm3 } from "node:fs/promises";
+import { homedir as homedir2 } from "node:os";
+import { join as join4 } from "node:path";
+import { promisify as promisify2 } from "node:util";
+import sharp4 from "sharp";
+
+// packages/cli/src/android.ts
+import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir as mkdir3, readdir as readdir2, rm as rm2, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join as join3 } from "node:path";
 import { promisify } from "node:util";
-import sharp4 from "sharp";
 var run = promisify(execFile);
-var localCache = join3(homedir(), "Library", "Caches", "Crescreendo");
+var sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+var BIG = 256 << 20;
+var homes = [
+  process.env.ANDROID_HOME,
+  process.env.ANDROID_SDK_ROOT,
+  process.platform === "darwin" ? join3(homedir(), "Library", "Android", "sdk") : process.platform === "win32" ? join3(process.env.LOCALAPPDATA ?? homedir(), "Android", "Sdk") : join3(homedir(), "Android", "Sdk")
+];
+function tool(folder, name) {
+  const file2 = process.platform === "win32" ? `${name}.exe` : name;
+  return homes.flatMap((home) => home ? [join3(home, folder, file2)] : []).find(existsSync) ?? name;
+}
+var missing = () => new Error("android-tools-missing: `adb` was not found. Install Android Studio, or set ANDROID_HOME to the folder of its SDK");
+async function adb(args) {
+  return run(tool("platform-tools", "adb"), args, { maxBuffer: BIG, encoding: "buffer" }).then(({ stdout }) => stdout, (error62) => {
+    if (error62.code === "ENOENT") throw missing();
+    throw new Error(`adb: ${[error62.stderr, error62.stdout].map((part) => part?.toString().trim()).filter(Boolean).join(" ").slice(0, 600) || error62.message}`);
+  });
+}
+var serials = /* @__PURE__ */ new Map();
+async function serialOf(udid) {
+  if (!serials.has(udid)) await runningEmulators();
+  const serial = serials.get(udid);
+  if (!serial) throw new Error(`device-not-booted:${udid}`);
+  return serial;
+}
+var adbOn = async (udid, ...args) => adb(["-s", await serialOf(udid), ...args]);
+var quoted = (text) => /^[\w./:=,@%+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
+var shell = async (udid, ...command) => (await adbOn(udid, "shell", command.map(quoted).join(" "))).toString().trim();
+var script = async (udid, line) => (await adbOn(udid, "shell", line)).toString().trim();
+async function runningEmulators() {
+  const listed2 = (await adb(["devices"])).toString().split("\n").map((line) => /^(emulator-\d+)\s+device\b/.exec(line)?.[1]).filter((serial) => Boolean(serial));
+  return Promise.all(listed2.map(async (serial) => {
+    const said = (await adb(["-s", serial, "shell", "getprop ro.boot.qemu.avd_name; getprop ro.kernel.qemu.avd_name; getprop ro.build.version.release; getprop sys.boot_completed"])).toString().split("\n").map((line) => line.trim());
+    const name = said[0] || said[1] || serial;
+    serials.set(name, serial);
+    return { platform: "android", udid: name, name: name.replaceAll("_", " "), state: said[3] === "1" ? "Booted" : "Booting", runtime: `Android ${said[2]}`, osVersion: said[2] ?? "" };
+  }));
+}
+async function listEmulators() {
+  const running = await runningEmulators().catch((error62) => {
+    if (/^android-tools-missing/.test(error62.message)) return null;
+    throw error62;
+  });
+  const made = await run(tool("emulator", "emulator"), ["-list-avds"]).then(({ stdout }) => stdout.split("\n").map((line) => line.trim()).filter((line) => /^[\w.-]+$/.test(line)), () => []);
+  if (!running) return [];
+  return [...running, ...made.filter((name) => !running.some((device) => device.udid === name)).map((name) => ({ platform: "android", udid: name, name: name.replaceAll("_", " "), state: "Shutdown", runtime: "Android", osVersion: "" }))];
+}
+async function bootEmulator(udid) {
+  const state = async () => (await runningEmulators()).find((device) => device.udid === udid)?.state;
+  let now = await state(), ended;
+  if (!now) {
+    const child2 = spawn(tool("emulator", "emulator"), ["-avd", udid, "-no-snapshot-save"], { detached: true, stdio: "ignore" });
+    child2.once("error", (error62) => {
+      ended = error62.message;
+    });
+    child2.once("exit", (code) => {
+      ended = `it ended with ${code}`;
+    });
+    child2.unref();
+  }
+  for (const until = Date.now() + 3e5; now !== "Booted"; now = await state()) {
+    if (ended) throw new Error(`emulator-start-failed:${udid}: ${ended}. Start it in Android Studio (Device Manager) to see why`);
+    if (Date.now() > until) throw new Error(`emulator-start-timeout:${udid}`);
+    await sleep(1e3);
+  }
+}
+async function cleanBar(udid, time3) {
+  const show = (what, ...extras) => `am broadcast -a com.android.systemui.demo -e command ${what} ${extras.join(" ")}`;
+  await script(udid, [
+    "settings put global sysui_demo_allowed 1",
+    show("enter"),
+    show("clock", "-e hhmm", time3),
+    show("notifications", "-e visible false"),
+    show("battery", "-e level 100 -e plugged false -e powersave false"),
+    show("network", "-e airplane hide"),
+    // Android 16 draws the mobile signal of its demo in white, whatever is under it.
+    show("network", "-e wifi show -e level 4 -e fully true"),
+    show("network", "-e mobile hide -e nosim hide -e carriernetworkchange hide"),
+    show("status", "-e volume hide -e bluetooth hide -e location hide -e alarm hide -e sync hide -e mute hide -e speakerphone hide")
+  ].join("; "));
+}
+var plainBar = (udid) => script(udid, "am broadcast -a com.android.systemui.demo -e command exit; settings delete global sysui_demo_allowed");
+async function grantAll(udid, app, permissions) {
+  for (const permission of permissions) await shell(udid, "pm", "grant", app, permission.includes(".") ? permission : `android.permission.${permission}`);
+}
+var packagesOf = async (udid, app) => (await shell(udid, "pm", "path", app).catch(() => "")).split("\n").flatMap((line) => line.startsWith("package:") ? [line.slice(8).trim()] : []);
+var stopApp = (udid, app) => shell(udid, "am", "force-stop", app);
+async function openApp(udid, app, anew, extras = []) {
+  const icon = (await shell(udid, "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", app)).split("\n").at(-1) ?? "";
+  if (!icon.startsWith(`${app}/`)) throw new Error(`app-not-openable:${app}: it has no icon to open it by, or is not installed`);
+  const said = await shell(udid, "am", "start", "-W", ...anew ? ["-S"] : [], "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", icon, ...extras);
+  if (/^Error/m.test(said)) throw new Error(`app-start-failed:${app}: ${said.slice(0, 400)}`);
+}
+async function setLanguage(udid, app, language, locale) {
+  const region = /_([A-Za-z0-9]+)$/.exec(locale)?.[1], tag = region && !language.split("-").slice(1).includes(region) ? `${language}-${region}` : language;
+  await shell(udid, "cmd", "locale", "set-app-locales", app, "--locales", tag).catch((error62) => {
+    throw new Error(`language-not-set: an app's own language needs Android 13 or later (${error62.message.slice(0, 200)})`);
+  });
+}
+var openLink = (udid, url2) => shell(udid, "am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url2);
+var shoot = async (udid, path2) => writeFile(path2, await adbOn(udid, "exec-out", "screencap -p"));
+var TAKE = "/data/local/tmp/crescreendo-take.mp4";
+async function recorder(udid) {
+  const endless = /Set to 0/.test(await script(udid, "screenrecord --help 2>&1 || true"));
+  return { command: tool("platform-tools", "adb"), args: ["-s", await serialOf(udid), "shell", `echo pid $$; exec screenrecord --verbose${endless ? " --time-limit 0" : ""} ${TAKE}`], endless };
+}
+var recorderBegan = (log) => /^Content area/m.test(log);
+var endRecorder = (udid, log) => script(udid, `kill -INT ${Number(/^pid (\d+)/m.exec(log)?.[1])}`).catch(() => void 0);
+async function fetchRecording(udid, path2) {
+  await adbOn(udid, "pull", TAKE, path2);
+  await script(udid, `rm -f ${TAKE}`);
+}
+async function appInFront(udid) {
+  return /taskId=\d+: ([\w.]+)\/\S+ .*visible=true/.exec(await shell(udid, "am", "stack", "list"))?.[1];
+}
+var NOT_STATE = ["cache", "code_cache", "lib"];
+var DataClosed = class extends Error {
+};
+var asApp = (app, line) => `run-as ${quoted(app)} sh -c ${quoted(line)}`;
+async function mustBeOpen(udid, app) {
+  await script(udid, asApp(app, "true")).catch(() => {
+    throw new DataClosed("the app's data is closed to the tools: this is not a debug build");
+  });
+}
+async function tar(args, input2) {
+  return new Promise((done, fail) => {
+    const child2 = spawn("tar", args, { stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, COPYFILE_DISABLE: "1" } }), out = [];
+    let said = "";
+    child2.stdout.on("data", (part) => out.push(part));
+    child2.stderr.on("data", (part) => {
+      said += part;
+    });
+    child2.once("error", fail);
+    child2.once("close", (code) => code ? fail(new Error(`tar: ${said.slice(0, 400)}`)) : done(Buffer.concat(out)));
+    child2.stdin.on("error", () => void 0);
+    child2.stdin.end(input2);
+  });
+}
+async function takeData(udid, app, directory2) {
+  await mustBeOpen(udid, app);
+  await stopApp(udid, app);
+  const all = await adbOn(udid, "exec-out", asApp(app, `tar -c ${NOT_STATE.map((name) => `--exclude ./${name}`).join(" ")} .`));
+  await mkdir3(directory2, { recursive: true });
+  await tar(["-xf", "-", "-C", directory2], all);
+}
+async function putData(udid, app, directory2) {
+  await mustBeOpen(udid, app);
+  await stopApp(udid, app);
+  const names = (await readdir2(directory2)).filter((name) => !name.startsWith("."));
+  if (!names.length) return;
+  const here = `/data/local/tmp/crescreendo-${process.pid}.tar`, archive = join3(directory2, `.crescreendo-${process.pid}.tar`);
+  try {
+    await writeFile(archive, await tar(["-cf", "-", "-C", directory2, ...names]));
+    await adbOn(udid, "push", archive, here);
+    await script(udid, `cat ${here} | ${asApp(app, `rm -rf ${names.map(quoted).join(" ")}; tar -x`)}`);
+  } finally {
+    await rm2(archive, { force: true });
+    await script(udid, `rm -f ${here}`).catch(() => void 0);
+  }
+}
+
+// packages/cli/src/simulator.ts
+var run2 = promisify2(execFile2);
+var localCache = process.platform === "darwin" ? join4(homedir2(), "Library", "Caches", "Crescreendo") : process.platform === "win32" ? join4(process.env.LOCALAPPDATA ?? join4(homedir2(), "AppData", "Local"), "Crescreendo", "Cache") : join4(process.env.XDG_CACHE_HOME ?? join4(homedir2(), ".cache"), "crescreendo");
+var isAndroid = (udid) => !/^[0-9A-F]{8}(?:-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i.test(udid);
 async function simctl(...args) {
-  const { stdout } = await run("xcrun", ["simctl", ...args], { maxBuffer: 64 << 20 });
+  const { stdout } = await run2("xcrun", ["simctl", ...args], { maxBuffer: 64 << 20 });
   return stdout;
 }
-async function listDevices() {
+async function listSimulators() {
   const { devices } = JSON.parse(await simctl("list", "devices", "-j"));
   return Object.entries(devices).flatMap(([runtime, list]) => list.filter((device) => device.isAvailable !== false).map((device) => ({
+    platform: "ios",
     udid: device.udid,
     name: device.name,
     state: device.state,
@@ -22921,8 +23110,19 @@ async function listDevices() {
     osVersion: /iOS-(\d+)-(\d+)/.exec(runtime)?.slice(1).join(".") ?? ""
   })));
 }
+async function listDevices(wanted) {
+  let missing2;
+  const simulators = await listSimulators().catch((error62) => {
+    missing2 = error62;
+    return [];
+  });
+  if (wanted && simulators.some((device) => device.udid === wanted || device.name === wanted)) return simulators;
+  const emulators = await listEmulators();
+  if (!simulators.length && !emulators.length && missing2) throw new Error(`no-device-tools: neither the iOS Simulator (Xcode, on a Mac) nor the Android emulator (Android Studio) was found on this computer (${missing2.message.split("\n")[0].slice(0, 200)})`);
+  return [...simulators, ...emulators];
+}
 async function resolveDevice(wanted) {
-  const devices = await listDevices();
+  const devices = await listDevices(wanted);
   if (wanted) {
     const matches = devices.filter((device) => device.udid === wanted || device.name === wanted);
     if (matches.length === 1) return matches[0];
@@ -22932,12 +23132,18 @@ async function resolveDevice(wanted) {
   }
   const booted = devices.filter((device) => device.state === "Booted");
   if (booted.length === 1) return booted[0];
-  throw new Error(booted.length ? `device-ambiguous: ${booted.length} Simulators are booted; pass --device <udid>` : "no-booted-simulator: boot one or pass --device <udid>");
+  throw new Error(booted.length ? `device-ambiguous: ${booted.length} devices are booted; pass --device <udid> (${booted.map((device) => `${device.name}: ${device.udid}`).join(", ")})` : "no-booted-simulator: boot one or pass --device <udid>");
 }
 async function bootDevice(udid) {
-  await run("xcrun", ["simctl", "bootstatus", udid, "-b"], { maxBuffer: 16 << 20 });
+  if (isAndroid(udid)) return bootEmulator(udid);
+  await simctl("boot", udid).catch((error62) => {
+    if (!/current state: Boot/.test(String(error62.stderr))) throw error62;
+  });
+  await simctl("bootstatus", udid);
 }
-async function cleanStatusBar(udid, time3 = "9:41") {
+async function cleanStatusBar(udid, { later = false } = {}) {
+  if (isAndroid(udid)) return void await cleanBar(udid, later ? "0931" : "0930");
+  const time3 = later ? "9:42" : "9:41";
   await simctl(
     "status_bar",
     udid,
@@ -22973,6 +23179,7 @@ var PRIVACY_SERVICES = [
   "siri"
 ];
 async function grantPermissions(udid, bundleId, services) {
+  if (isAndroid(udid)) return grantAll(udid, bundleId, services);
   for (const service of services) {
     if (!PRIVACY_SERVICES.includes(service)) throw new Error(`unknown-permission:${service}: one of ${PRIVACY_SERVICES.join(", ")}`);
     await simctl("privacy", udid, "grant", service, bundleId);
@@ -22986,6 +23193,7 @@ async function appContainer(udid, bundleId, kind) {
   }
 }
 async function terminateApp(udid, bundleId) {
+  if (isAndroid(udid)) return void await stopApp(udid, bundleId);
   await simctl("terminate", udid, bundleId).catch(() => void 0);
 }
 async function reloadPreferences(udid) {
@@ -22994,6 +23202,7 @@ async function reloadPreferences(udid) {
 var UPRIGHT = { portrait: 0, landscapeLeft: 270, landscapeRight: 90 };
 var uprightDegrees = (orientation) => UPRIGHT[orientation] ?? 0;
 async function screenshot(udid, path2, orientation = "portrait") {
+  if (isAndroid(udid)) return shoot(udid, path2);
   if (!UPRIGHT[orientation]) {
     await simctl("io", udid, "screenshot", "--type", "png", path2);
     return;
@@ -23001,9 +23210,10 @@ async function screenshot(udid, path2, orientation = "portrait") {
   const raw = `${path2}.framebuffer.png`;
   await simctl("io", udid, "screenshot", "--type", "png", raw);
   await sharp4(raw).rotate(UPRIGHT[orientation]).png().toFile(path2);
-  await rm2(raw, { force: true });
+  await rm3(raw, { force: true });
 }
 async function openUrl(udid, url2) {
+  if (isAndroid(udid)) return void await openLink(udid, url2);
   await simctl("openurl", udid, url2);
 }
 
@@ -23067,16 +23277,16 @@ function selectKeyframes(scan, options = {}) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error("keyframe-limit-invalid");
   if (!scan.frames.length) return [];
   const runs = segments(scan);
-  const settled = runs.filter((run8) => run8.end - run8.start >= SETTLED_SECONDS).sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start);
+  const settled = runs.filter((run10) => run10.end - run10.start >= SETTLED_SECONDS).sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start);
   const chosen = [];
-  for (const run8 of settled) {
+  for (const run10 of settled) {
     if (chosen.length >= limit) break;
-    const held = (index) => (index < run8.last ? scan.frames[index + 1].t : run8.end) - scan.frames[index].t;
-    let rested = run8.first;
-    for (let index = run8.first + 1; index <= run8.last; index++) if (held(index) >= held(rested)) rested = index;
+    const held = (index) => (index < run10.last ? scan.frames[index + 1].t : run10.end) - scan.frames[index].t;
+    let rested = run10.first;
+    for (let index = run10.first + 1; index <= run10.last; index++) if (held(index) >= held(rested)) rested = index;
     const frame = scan.frames[rested];
     if (chosen.some((c) => frameDistance(scan.frames[c.frameIndex].pixels, frame.pixels) <= VISIBLE_CHANGE)) continue;
-    chosen.push({ frameIndex: rested, t: frame.t, kind: "settled", rest: round2(run8.end - frame.t) });
+    chosen.push({ frameIndex: rested, t: frame.t, kind: "settled", rest: round2(run10.end - frame.t) });
   }
   const stretches = [];
   let current = [], stretchStart = 0, stretchEnd = 0;
@@ -23084,14 +23294,14 @@ function selectKeyframes(scan, options = {}) {
     if (current.length && stretchEnd - stretchStart >= MOMENT_SPACING_SECONDS) stretches.push({ frames: current, span: stretchEnd - stretchStart });
     current = [];
   };
-  for (const run8 of runs) {
-    if (run8.end - run8.start >= SETTLED_SECONDS) {
+  for (const run10 of runs) {
+    if (run10.end - run10.start >= SETTLED_SECONDS) {
       flush();
       continue;
     }
-    if (!current.length) stretchStart = run8.start;
-    stretchEnd = run8.end;
-    for (let i2 = run8.first; i2 <= run8.last; i2++) current.push(i2);
+    if (!current.length) stretchStart = run10.start;
+    stretchEnd = run10.end;
+    for (let i2 = run10.first; i2 <= run10.last; i2++) current.push(i2);
   }
   flush();
   for (const stretch of stretches) {
@@ -23106,11 +23316,11 @@ function selectKeyframes(scan, options = {}) {
 var round2 = (value) => Math.round(value * 100) / 100;
 
 // packages/cli/src/keyframe-video.ts
-var run2 = promisify2(execFile2);
+var run3 = promisify3(execFile3);
 var BIG_OUTPUT = 1024 * 1024 * 1024;
 async function works(command, args) {
   try {
-    await run2(command, args, { timeout: 3e4 });
+    await run3(command, args, { timeout: 3e4 });
     return true;
   } catch {
     return false;
@@ -23123,7 +23333,7 @@ function framesFrom(times, gray, size) {
 var ffmpegReader = {
   name: "ffmpeg",
   async scan(video) {
-    const probe = JSON.parse((await run2("ffprobe", [
+    const probe = JSON.parse((await run3("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -23136,7 +23346,7 @@ var ffmpegReader = {
     ])).stdout);
     const width = Number(probe.streams?.[0]?.width), height = Number(probe.streams?.[0]?.height);
     if (!(width > 0 && height > 0)) throw new Error("keyframe-video-unreadable");
-    const times = (await run2("ffprobe", [
+    const times = (await run3("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -23148,7 +23358,7 @@ var ffmpegReader = {
       video
     ], { maxBuffer: BIG_OUTPUT })).stdout.split("\n").map((line) => Number.parseFloat(line)).filter(Number.isFinite);
     const thumb = thumbnailSize(width, height);
-    const { stdout } = await run2("ffmpeg", [
+    const { stdout } = await run3("ffmpeg", [
       "-v",
       "error",
       "-i",
@@ -23165,10 +23375,10 @@ var ffmpegReader = {
     const duration3 = Number(probe.format?.duration);
     return { width, height, duration: Number.isFinite(duration3) ? duration3 : frames.at(-1)?.t ?? 0, thumbWidth: thumb.width, thumbHeight: thumb.height, frames };
   },
-  async extract(video, _scan, frameIndexes, directory) {
+  async extract(video, _scan, frameIndexes, directory2) {
     if (!frameIndexes.length) return [];
     const order = [...frameIndexes].sort((a, b) => a - b);
-    await run2("ffmpeg", [
+    await run3("ffmpeg", [
       "-v",
       "error",
       "-i",
@@ -23179,9 +23389,9 @@ var ffmpegReader = {
       "passthrough",
       "-frames:v",
       String(order.length),
-      join4(directory, "frame-%04d.png")
+      join5(directory2, "frame-%04d.png")
     ]);
-    const files2 = order.map((_, i2) => join4(directory, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
+    const files2 = order.map((_, i2) => join5(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
     return frameIndexes.map((index) => files2[order.indexOf(index)]);
   }
 };
@@ -23249,15 +23459,15 @@ Task {
 done.wait()
 `;
 function avfoundationReader(workspace) {
-  const script = join4(workspace, "reader.swift");
+  const script2 = join5(workspace, "reader.swift");
   const swift = async (args) => {
-    await writeFile(script, SWIFT_READER);
-    return run2("xcrun", ["swift", script, ...args], { maxBuffer: BIG_OUTPUT, timeout: 30 * 60 * 1e3 });
+    await writeFile2(script2, SWIFT_READER);
+    return run3("xcrun", ["swift", script2, ...args], { maxBuffer: BIG_OUTPUT, timeout: 30 * 60 * 1e3 });
   };
   return {
     name: "avfoundation",
     async scan(video) {
-      const prefix = join4(workspace, "scan");
+      const prefix = join5(workspace, "scan");
       const probe = JSON.parse((await swift(["probe", video])).stdout);
       const thumb = thumbnailSize(probe.width, probe.height);
       await swift(["scan", video, String(thumb.width), String(thumb.height), prefix]);
@@ -23265,13 +23475,13 @@ function avfoundationReader(workspace) {
       const frames = framesFrom(meta3.times, await readFile(`${prefix}.gray`), thumb.width * thumb.height);
       return { width: meta3.width, height: meta3.height, duration: meta3.duration, thumbWidth: thumb.width, thumbHeight: thumb.height, frames };
     },
-    async extract(video, scan, frameIndexes, directory) {
+    async extract(video, scan, frameIndexes, directory2) {
       const times = frameIndexes.map((index) => {
         const t = scan.frames[index].t, next = scan.frames[index + 1]?.t ?? Math.max(scan.duration, t + 2e-3);
         return String(t + (next - t) / 2);
       });
-      if (times.length) await swift(["extract", video, directory, ...times]);
-      return frameIndexes.map((_, i2) => join4(directory, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
+      if (times.length) await swift(["extract", video, directory2, ...times]);
+      return frameIndexes.map((_, i2) => join5(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
     }
   };
 }
@@ -23309,55 +23519,84 @@ async function contactSheet(stills, target2) {
 }
 async function readRun(path2) {
   try {
-    const run8 = JSON.parse(await readFile(path2, "utf8"));
-    return run8.format === "crescreendo.app-run-1" && Array.isArray(run8.steps) ? run8 : null;
+    const run10 = JSON.parse(await readFile(path2, "utf8"));
+    return run10.format === "crescreendo.app-run-1" && Array.isArray(run10.steps) ? run10 : null;
   } catch {
     return null;
   }
 }
+async function nameSections(run10, runPath) {
+  if (!run10.flow) return /* @__PURE__ */ new Set();
+  const path2 = resolve3(dirname4(runPath), run10.flow);
+  const flow = await readFile(path2, "utf8").then((text) => parseAppFlow(JSON.parse(text)), () => null);
+  if (!flow) return /* @__PURE__ */ new Set();
+  const walked = new Map(flow.steps.map((step) => [step.id, step]));
+  const unnamed = run10.steps.filter(({ id }) => walked.has(id) && !walked.get(id).section).map(({ id }) => id);
+  if (unnamed.length) throw new Error(`sections-unnamed: ${unnamed.join(", ")} are in no section yet. Name what the user does or gets there, with the step whose screen shows it best: crescreendo sim section "<name>" --best <step> [--to <last step>] --flow ${path2}`);
+  run10.steps = run10.steps.map(({ best: _best, ...step }) => {
+    const section = walked.get(step.id)?.section;
+    return { ...step, ...section ? { section } : {} };
+  });
+  return new Set(run10.steps.flatMap(({ id }) => walked.get(id)?.best ? [id] : []));
+}
 async function extractKeyframes(options) {
-  const video = resolve3(options.video), directory = resolve3(options.directory);
-  const runPath = resolve3(options.run ?? join4(dirname4(video), "run.json"));
-  const run8 = await readRun(runPath);
-  if (options.run && !run8) throw new Error(`keyframe-run-unreadable: ${runPath}`);
-  const rotate = options.rotate ?? (run8?.orientation ? uprightDegrees(run8.orientation) : 0);
+  const video = resolve3(options.video), directory2 = resolve3(options.directory);
+  const runPath = resolve3(options.run ?? join5(dirname4(video), "run.json"));
+  const run10 = await readRun(runPath);
+  if (options.run && !run10) throw new Error(`keyframe-run-unreadable: ${runPath}`);
+  const bestSteps = run10 ? await nameSections(run10, runPath) : /* @__PURE__ */ new Set();
+  const rotate = options.rotate ?? (run10?.orientation ? uprightDegrees(run10.orientation) : 0);
   if (![0, 90, 180, 270].includes(rotate)) throw new Error("keyframe-rotate-invalid: use 0, 90, 180 or 270");
-  const existing = await readdir2(directory).catch(() => []);
+  const existing = await readdir3(directory2).catch(() => []);
   if (existing.length) throw new Error("keyframe-output-not-empty: choose a new directory");
-  const workspace = await mkdtemp2(join4(tmpdir(), "keyframes-"));
+  const workspace = await mkdtemp2(join5(tmpdir(), "keyframes-"));
   try {
     const reader = await chooseReader(workspace);
     const scan = await reader.scan(video);
     const candidates = selectKeyframes(scan, { limit: options.limit ?? DEFAULT_KEYFRAME_LIMIT });
     if (!candidates.length) throw new Error("keyframe-video-empty");
+    const best = /* @__PURE__ */ new Set();
+    for (const [index, step] of (run10?.steps ?? []).entries()) {
+      if (!bestSteps.has(step.id)) continue;
+      const end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
+      const left = Math.max(0, scan.frames.filter((frame) => frame.t < end).length - 1);
+      let shown = candidates.filter((candidate) => candidate.frameIndex <= left && frameDistance(scan.frames[candidate.frameIndex].pixels, scan.frames[left].pixels) <= VISIBLE_CHANGE).at(-1);
+      if (!shown) candidates.push(shown = { frameIndex: left, t: scan.frames[left].t, kind: "moment", rest: 0 });
+      best.add(shown.frameIndex);
+      const steps = run10.steps;
+      let first = index;
+      while (first > 0 && steps[first - 1].section === step.section) first--;
+      step.best = shown.t < steps[first].at ? scan.frames[left].t : shown.t;
+    }
+    candidates.sort((a, b) => a.t - b.t);
     const raw = await reader.extract(video, scan, candidates.map((c) => c.frameIndex), workspace);
-    await mkdir3(join4(directory, "frames"), { recursive: true });
+    await mkdir4(join5(directory2, "frames"), { recursive: true });
     const stills = [];
     const settledFrame = (step) => (scan.frames.filter((frame) => frame.t <= step.settled + 1e-3).at(-1) ?? scan.frames[0]).pixels;
-    const sameScreen = (step, pixels) => step.settled !== null && frameDistance(settledFrame(step), pixels) <= VISIBLE_CHANGE;
-    const stepAt = (t, pixels) => {
-      const begun = run8?.steps.filter((step) => step.at <= t) ?? [];
-      return begun.filter((step) => sameScreen(step, pixels)).at(-1) ?? begun.at(-1);
+    const sameScreen = (step, pixels2) => step.settled !== null && frameDistance(settledFrame(step), pixels2) <= VISIBLE_CHANGE;
+    const stepAt = (t, pixels2) => {
+      const begun = run10?.steps.filter((step) => step.at <= t) ?? [];
+      return begun.filter((step) => sameScreen(step, pixels2)).at(-1) ?? begun.at(-1);
     };
-    const named = (step) => step ? { step: step.id, ...step.note ? { note: step.note } : {} } : {};
+    const named2 = (step) => step ? { step: step.id, ...step.note ? { note: step.note } : {} } : {};
     const shotOf = (step) => step?.shot && step.settled !== null ? { step, path: resolve3(dirname4(runPath), step.shot) } : null;
     const shotsUsed = /* @__PURE__ */ new Set();
     for (const [i2, candidate] of candidates.entries()) {
-      const file2 = join4("frames", `${String(i2 + 1).padStart(2, "0")}-${candidate.t.toFixed(2)}s.png`);
-      const pixels = scan.frames[candidate.frameIndex].pixels;
-      const step = stepAt(candidate.t, pixels);
+      const file2 = join5("frames", `${String(i2 + 1).padStart(2, "0")}-${candidate.t.toFixed(2)}s.png`);
+      const pixels2 = scan.frames[candidate.frameIndex].pixels;
+      const step = stepAt(candidate.t, pixels2);
       const shot = shotOf(step);
-      const fromShot = shot && !shotsUsed.has(shot.step.id) && sameScreen(shot.step, pixels);
+      const fromShot = shot && !shotsUsed.has(shot.step.id) && sameScreen(shot.step, pixels2);
       if (fromShot) {
         shotsUsed.add(shot.step.id);
-        await copyFile(shot.path, join4(directory, file2));
+        await copyFile(shot.path, join5(directory2, file2));
       } else {
-        await sharp5(raw[i2]).rotate(rotate).png().toFile(join4(directory, file2));
+        await sharp5(raw[i2]).rotate(rotate).png().toFile(join5(directory2, file2));
       }
-      stills.push({ number: i2 + 1, file: file2, ...candidate, ...named(step), ...fromShot ? { from: "shot" } : {} });
+      stills.push({ number: i2 + 1, file: file2, ...candidate, ...named2(step), ...best.has(candidate.frameIndex) ? { best: true } : {}, ...fromShot ? { from: "shot" } : {} });
     }
     const offered = candidates.map((candidate) => scan.frames[candidate.frameIndex].pixels);
-    for (const [index, step] of (run8?.steps ?? []).entries()) {
+    for (const [index, step] of (run10?.steps ?? []).entries()) {
       if (!step.shot || step.settled === null || stills.some((still) => still.step === step.id)) continue;
       const settledPixels = settledFrame(step);
       const same = offered.findIndex((other) => frameDistance(other, settledPixels) <= VISIBLE_CHANGE);
@@ -23368,16 +23607,16 @@ async function extractKeyframes(options) {
       }
       offered.push(settledPixels);
       const shot = resolve3(dirname4(runPath), step.shot);
-      const end = run8.steps[index + 1]?.at ?? run8.stopped?.at ?? scan.duration;
+      const end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
       const number4 = stills.length + 1;
-      const file2 = join4("frames", `${String(number4).padStart(2, "0")}-${step.settled.toFixed(2)}s.png`);
-      await copyFile(shot, join4(directory, file2));
-      stills.push({ number: number4, file: file2, t: step.settled, kind: "settled", rest: Math.max(0, Math.round((end - step.settled) * 1e3) / 1e3), step: step.id, ...step.note ? { note: step.note } : {}, from: "shot" });
+      const file2 = join5("frames", `${String(number4).padStart(2, "0")}-${step.settled.toFixed(2)}s.png`);
+      await copyFile(shot, join5(directory2, file2));
+      stills.push({ number: number4, file: file2, t: step.settled, kind: "settled", rest: Math.max(0, Math.round((end - step.settled) * 1e3) / 1e3), ...named2(step), from: "shot" });
     }
     await contactSheet(stills.map((s) => ({
-      file: join4(directory, s.file),
+      file: join5(directory2, s.file),
       caption: `#${s.number}  ${s.t.toFixed(1)}s  ${s.kind === "settled" ? `rested ${s.rest.toFixed(1)}s` : "in motion"}${s.step ? `  ${s.step}` : ""}`
-    })), join4(directory, "contact-sheet.png"));
+    })), join5(directory2, "contact-sheet.png"));
     const result = {
       video,
       reader: reader.name,
@@ -23385,28 +23624,982 @@ async function extractKeyframes(options) {
       frames: scan.frames.length,
       size: rotate % 180 ? { width: scan.height, height: scan.width } : { width: scan.width, height: scan.height },
       contactSheet: "contact-sheet.png",
-      ...run8 ? { run: runPath, rotated: rotate } : {},
+      ...run10 ? { run: runPath, rotated: rotate } : {},
       candidates: stills.map(({ frameIndex: _frameIndex, ...still }) => still)
     };
-    await writeFile(join4(directory, "keyframes.json"), `${JSON.stringify(result, null, 2)}
+    if (run10) await writeFile2(runPath, JSON.stringify(run10, null, 2) + "\n");
+    await writeFile2(join5(directory2, "keyframes.json"), `${JSON.stringify(result, null, 2)}
 `);
-    return { directory, ...result };
+    return { directory: directory2, ...result };
   } finally {
-    await rm3(workspace, { recursive: true, force: true });
+    await rm4(workspace, { recursive: true, force: true });
   }
 }
 
 // packages/cli/src/app-sim.ts
-import { execFile as execFile6 } from "node:child_process";
-import { cp, mkdir as mkdir6, readFile as readFile4, readdir as readdir6, rm as rm7, stat as stat3, writeFile as writeFile5 } from "node:fs/promises";
-import { basename as basename2, dirname as dirname5, extname, isAbsolute, join as join9, relative as relative2, resolve as resolve5 } from "node:path";
-import { promisify as promisify6 } from "node:util";
+import { execFile as execFile8 } from "node:child_process";
+import { cp, mkdir as mkdir10, readFile as readFile7, readdir as readdir9, rm as rm11, stat as stat4, writeFile as writeFile9 } from "node:fs/promises";
+import { basename as basename2, dirname as dirname5, extname, isAbsolute, join as join13, relative as relative2, resolve as resolve5 } from "node:path";
+import { promisify as promisify8 } from "node:util";
+
+// packages/cli/src/android-runner.ts
+import { createHash as createHash3, randomBytes as randomBytes2 } from "node:crypto";
+import { mkdir as mkdir6, readFile as readFile3, rm as rm6, writeFile as writeFile4 } from "node:fs/promises";
+import { connect } from "node:net";
+import { join as join7 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// packages/cli/src/android-screen.ts
+var frameOf = ({ width, height, density }) => ({ width: Math.round(width / density), height: Math.round(height / density) });
+var ROLES = {
+  Button: "button",
+  ImageButton: "button",
+  TextView: "text",
+  EditText: "textField",
+  AutoCompleteTextView: "textField",
+  ImageView: "image",
+  Image: "image",
+  Switch: "switch",
+  ToggleButton: "toggle",
+  CheckBox: "checkBox",
+  RadioButton: "radioButton",
+  SeekBar: "slider",
+  ProgressBar: "progressIndicator",
+  Spinner: "picker",
+  NumberPicker: "picker",
+  RecyclerView: "collectionView",
+  GridView: "collectionView",
+  ListView: "table",
+  ScrollView: "scrollView",
+  HorizontalScrollView: "scrollView",
+  NestedScrollView: "scrollView",
+  ViewPager: "scrollView",
+  WebView: "webView",
+  TabWidget: "tabBar",
+  Toolbar: "toolbar"
+};
+var ACTIONABLE = /* @__PURE__ */ new Set(["button", "textField", "secureTextField", "switch", "toggle", "checkBox", "radioButton", "slider", "picker"]);
+function roleOf(node2) {
+  if (node2.password) return "secureTextField";
+  if (node2.editable) return "textField";
+  const role = ROLES[node2.class.split(/[.$]/).at(-1)];
+  if (role) return role;
+  return node2.clickable ? "button" : node2.scrollable ? "scrollView" : "other";
+}
+var round3 = (value) => Math.round(value * 10) / 10;
+var placeOf = ([left, top, right, bottom], density) => [round3(left / density), round3(top / density), round3((right - left) / density), round3((bottom - top) / density)];
+function elementOf(node2, density) {
+  const type = roleOf(node2);
+  const field2 = type === "textField" || type === "secureTextField";
+  const label2 = field2 ? node2.description : node2.description ?? node2.text;
+  const value = field2 ? node2.text : node2.state ?? (node2.checked === void 0 ? void 0 : node2.checked ? "on" : "off") ?? (node2.range === void 0 ? void 0 : String(node2.range)) ?? (node2.description !== void 0 && node2.text !== void 0 && node2.text !== node2.description ? node2.text : void 0);
+  const id = node2.id?.replace(/^[\w.]+:id\//, "");
+  return {
+    type,
+    frame: placeOf(node2.box, density),
+    ...id ? { id } : {},
+    ...label2 ? { label: label2 } : {},
+    ...value ? { value } : {},
+    ...node2.hint ? { placeholder: node2.hint } : {},
+    ...node2.disabled ? { enabled: false } : {},
+    ...node2.selected ? { selected: true } : {}
+  };
+}
+var APP = 1;
+var KEYBOARD = 2;
+var SYSTEM = 3;
+function listed(seen, windows) {
+  const { density } = seen.screen, frame = frameOf(seen.screen);
+  const elements = [{ type: "application", frame: [0, 0, frame.width, frame.height] }];
+  for (const window of windows) {
+    if (window.type === KEYBOARD) {
+      elements.push({ type: "keyboard", frame: placeOf(window.box, density), parent: 0, ...window.title ? { label: window.title } : {} });
+      continue;
+    }
+    const end = Math.min(seen.nodes.length, ...seen.windows.map((other) => other.root).filter((root) => root > window.root));
+    const places = /* @__PURE__ */ new Map();
+    for (let i2 = window.root; i2 < end; i2++) {
+      const node2 = seen.nodes[i2], [left, top, right, bottom] = node2.box, parent = places.get(node2.parent) ?? 0;
+      if (right <= left || bottom <= top) {
+        places.set(i2, parent);
+        continue;
+      }
+      places.set(i2, elements.length);
+      const element = elementOf(node2, density);
+      elements.push({ ...element, parent, ...i2 === window.root ? { type: "window", ...window.title ? { label: window.title } : {} } : {} });
+    }
+  }
+  return elements;
+}
+function listedScreen(seen, app, asks, inFront) {
+  const frame = frameOf(seen.screen), whole2 = [0, 0, frame.width, frame.height];
+  const active = seen.windows.find((window) => window.active);
+  if (active && (active.app === asks || active.type === SYSTEM)) {
+    const [, ...inside] = listed(seen, [active]), words2 = inside.filter((element) => element.type === "text" && element.label);
+    const elements = inside.map(({ parent, ...element }) => ({ ...element, ...parent ? { parent: parent - 1 } : {} }));
+    if (elements[0]) elements[0] = { ...elements[0], type: "alert", label: words2[0]?.label ?? elements[0].label ?? "a question" };
+    return { frame: whole2, elements, system: true };
+  }
+  const apps = seen.windows.filter((window) => window.type === APP);
+  if (!(active ? inFront(active.app) || active.app === app : apps.some((window) => window.app === app))) return null;
+  const above = seen.windows.filter((window) => window.type !== SYSTEM && (!active || window.layer >= active.layer)).sort((a, b) => a.layer - b.layer);
+  return { frame: whole2, elements: listed(seen, above) };
+}
+function fingerprint(seen) {
+  return seen.nodes.flatMap((node2) => {
+    const type = roleOf(node2);
+    return node2.id || node2.text || node2.description || node2.state || node2.checked !== void 0 || ACTIONABLE.has(type) ? [[type, node2.id, node2.text, node2.description, node2.state, node2.checked, node2.range, node2.box].join("|")] : [];
+  }).join("\n");
+}
+
+// packages/cli/src/grey.ts
+import sharp6 from "sharp";
+var Grey = class _Grey {
+  constructor(width, height, pixels2) {
+    this.width = width;
+    this.height = height;
+    this.pixels = pixels2;
+  }
+  width;
+  height;
+  pixels;
+  static async read(png) {
+    const { data, info } = await sharp6(png).greyscale().raw().toBuffer({ resolveWithObject: true });
+    return new _Grey(info.width, info.height, data);
+  }
+  png() {
+    return sharp6(this.pixels, { raw: { width: this.width, height: this.height, channels: 1 } }).toColourspace("b-w").png().toBuffer();
+  }
+  crop([x2, y, w, h]) {
+    const within2 = (value, least, most) => Math.max(least, Math.min(most, Math.round(value)));
+    const x0 = within2(x2, 0, this.width - 1), y0 = within2(y, 0, this.height - 1), x1 = within2(x2 + w, x0 + 1, this.width), y1 = within2(y + h, y0 + 1, this.height);
+    const out = new Uint8Array((x1 - x0) * (y1 - y0));
+    for (let row = y0; row < y1; row++) out.set(this.pixels.subarray(row * this.width + x0, row * this.width + x1), (row - y0) * (x1 - x0));
+    return new _Grey(x1 - x0, y1 - y0, out);
+  }
+  /** Each point the mean of the points it stands for. */
+  resized(width, height) {
+    const sums = new Float64Array(width * height), counts = new Uint32Array(width * height);
+    for (let y = 0, i2 = 0; y < this.height; y++) {
+      const row = Math.floor(y * height / this.height) * width;
+      for (let x2 = 0; x2 < this.width; x2++, i2++) {
+        const at = row + Math.floor(x2 * width / this.width);
+        sums[at] += this.pixels[i2];
+        counts[at]++;
+      }
+    }
+    return new _Grey(width, height, Uint8Array.from(sums, (sum, i2) => Math.round(sum / Math.max(1, counts[i2]))));
+  }
+  thumbnail(shortSide) {
+    const scale = shortSide / Math.min(this.width, this.height);
+    return scale >= 1 ? this : this.resized(Math.round(this.width * scale), Math.round(this.height * scale));
+  }
+  /** Mean absolute difference from 0 to 1 (keyframes.ts frameDistance). */
+  distance(other) {
+    if (other.width !== this.width || other.height !== this.height) return 1;
+    let sum = 0;
+    for (let i2 = 0; i2 < this.pixels.length; i2++) sum += Math.abs(this.pixels[i2] - other.pixels[i2]);
+    return sum / (this.pixels.length * 255);
+  }
+  /** Whether any point differs, leaving out the ones inside `box` (a keyboard, say). */
+  differs(other, box2) {
+    if (other.width !== this.width || other.height !== this.height) return true;
+    for (let i2 = 0; i2 < this.pixels.length; i2++) {
+      if (this.pixels[i2] === other.pixels[i2]) continue;
+      const x2 = i2 % this.width + 0.5, y = Math.floor(i2 / this.width) + 0.5;
+      if (!box2 || x2 < box2[0] || y < box2[1] || x2 >= box2[0] + box2[2] || y >= box2[1] + box2[3]) return true;
+    }
+    return false;
+  }
+  /** Edge strength (Sobel), so a shape matches whether it is dark on light or light on dark. */
+  edges() {
+    const { width: w, height: h, pixels: p } = this, out = new Uint8Array(w * h);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x2 = 1; x2 < w - 1; x2++) {
+        const i2 = y * w + x2;
+        const a = p[i2 - w - 1], b = p[i2 - w], c = p[i2 - w + 1], d = p[i2 - 1], f = p[i2 + 1], g = p[i2 + w - 1], k = p[i2 + w], l = p[i2 + w + 1];
+        out[i2] = Math.min(255, Math.floor((Math.abs(c + 2 * f + l - a - 2 * d - g) + Math.abs(g + 2 * k + l - a - 2 * b - c)) / 4));
+      }
+    }
+    return new _Grey(w, h, out);
+  }
+  /** Normalised cross-correlation of `template` at every top-left position in the ranges. */
+  *scores(template, [x0, x1], [y0, y1]) {
+    const n = template.pixels.length, mean = template.pixels.reduce((sum, value) => sum + value, 0) / n;
+    const centred = Float64Array.from(template.pixels, (value) => value - mean), norm = Math.sqrt(centred.reduce((sum, value) => sum + value * value, 0));
+    if (norm <= 1e-6) return;
+    for (let y = y0; y <= y1; y++) {
+      for (let x2 = x0; x2 <= x1; x2++) {
+        let sum = 0, squares = 0, cross = 0;
+        for (let ty = 0, t = 0; ty < template.height; ty++) {
+          for (let i2 = (y + ty) * this.width + x2, end = i2 + template.width; i2 < end; i2++, t++) {
+            const value = this.pixels[i2];
+            sum += value;
+            squares += value * value;
+            cross += value * centred[t];
+          }
+        }
+        const variance = squares - sum * sum / n;
+        yield { x: x2, y, score: variance > 1e-6 ? cross / (Math.sqrt(variance) * norm) : 0 };
+      }
+    }
+  }
+  /**
+   * The best places for `template` that do not overlap one another, best first, by their centres: a coarse search over the
+   * whole picture, then a fine one around the best few. The caller decides whether the first is clear.
+   */
+  matches(template, count = 3) {
+    if (template.width >= this.width || template.height >= this.height) return [];
+    const factor = Math.max(1, Math.floor(Math.min(template.width, template.height) / 12));
+    const shrunk = (of) => factor === 1 ? of : of.resized(Math.floor(of.width / factor), Math.floor(of.height / factor));
+    const small2 = shrunk(this), sample = shrunk(template);
+    if (sample.width < 4 || sample.height < 4) return [];
+    const apart = (a, b, unit) => Math.abs(a.x - b.x) * unit >= template.width / 2 || Math.abs(a.y - b.y) * unit >= template.height / 2;
+    const best = (places, most, unit) => {
+      const kept = [];
+      for (const place of places.sort((a, b) => b.score - a.score)) {
+        if (kept.length === most) break;
+        if (kept.every((other) => apart(other, place, unit))) kept.push(place);
+      }
+      return kept;
+    };
+    const picks = best([...small2.scores(sample, [0, small2.width - sample.width], [0, small2.height - sample.height])], count * 2, factor);
+    const refined = picks.flatMap(({ x: x2, y }) => {
+      const around = (at, most) => [Math.max(0, at * factor - factor), Math.min(most, at * factor + factor)];
+      let top;
+      for (const place of this.scores(template, around(x2, this.width - template.width), around(y, this.height - template.height))) if (!top || place.score > top.score) top = place;
+      return top ? [top] : [];
+    });
+    return best(refined, count, 1).map(({ x: x2, y, score }) => ({ x: x2 + Math.floor(template.width / 2), y: y + Math.floor(template.height / 2), score }));
+  }
+};
+
+// packages/cli/src/live-screen.ts
+import { execFile as execFile4, spawn as spawn2 } from "node:child_process";
+import { createHash as createHash2, randomBytes } from "node:crypto";
+import { appendFileSync, existsSync as existsSync2, writeFileSync } from "node:fs";
+import { mkdir as mkdir5, readFile as readFile2, readdir as readdir4, rename as rename3, rm as rm5, stat, writeFile as writeFile3 } from "node:fs/promises";
+import { join as join6 } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify as promisify4 } from "node:util";
+import sharp7 from "sharp";
+var run4 = promisify4(execFile4);
+var source = fileURLToPath(new URL("../live-screen/LiveScreen.swift", import.meta.url));
+var directory = join6(localCache, "live-screen");
+var runFolder = (udid) => join6(directory, "runs", udid);
+function tellLive(udid, event) {
+  const folder = runFolder(udid);
+  if (!existsSync2(folder)) return;
+  try {
+    appendFileSync(join6(folder, "events.jsonl"), `${JSON.stringify(event)}
+`);
+  } catch {
+  }
+}
+var liveStep = (flowPath, id) => `${createHash2("sha256").update(flowPath).digest("hex").slice(0, 8)}-${id}`;
+async function tellSection(flowPath, section) {
+  const steps = section.steps.map((id) => liveStep(flowPath, id)), best = section.best.map((id) => liveStep(flowPath, id));
+  for (const udid of await readdir4(join6(directory, "runs")).catch(() => [])) {
+    const events = await eventsOf(udid).catch(() => []);
+    if (events.some((event) => event.type === "step" && steps.includes(event.id))) tellLive(udid, { type: "section", name: section.name, steps, best });
+  }
+}
+async function program(xcode) {
+  const key = createHash2("sha256").update(await readFile2(source)).update(xcode).digest("hex").slice(0, 16);
+  const built = join6(directory, key);
+  if (await stat(built).then(() => true, () => false)) return built;
+  await mkdir5(directory, { recursive: true });
+  const working = `${built}.building-${process.pid}`;
+  try {
+    await run4("xcrun", ["swiftc", "-O", source, "-o", working], { maxBuffer: 16 << 20 });
+  } catch (error62) {
+    await rm5(working, { force: true });
+    throw new Error(`live-screen-build-failed
+${String(error62.stderr ?? error62).split("\n").filter((line) => /error:/.test(line)).slice(0, 5).join("\n")}`);
+  }
+  await rename3(working, built);
+  for (const name of await readdir4(directory)) if (/^[0-9a-f]{16}$/.test(name) && name !== key) await rm5(join6(directory, name), { force: true });
+  return built;
+}
+var eventsOf = async (udid) => (await readFile2(join6(runFolder(udid), "events.jsonl"), "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+async function pausesSince(udid, startedAt) {
+  const pauses = [], seconds2 = (at) => Math.round((at - startedAt) / 100) / 10;
+  for (const event of await eventsOf(udid).catch(() => [])) {
+    if (event.type !== "recording" || event.at < startedAt) continue;
+    if (!event.on) pauses.push([seconds2(event.at), null]);
+    else if (pauses.length) pauses.at(-1)[1] ??= seconds2(event.at);
+  }
+  return pauses;
+}
+async function currentRun(udid) {
+  const folder = runFolder(udid);
+  try {
+    const now = JSON.parse(await readFile2(join6(folder, "run.json"), "utf8"));
+    if (!(await run4("ps", ["-o", "command=", "-p", String(now.pid)])).stdout.includes(directory)) return null;
+    const watching2 = JSON.parse(await readFile2(join6(folder, "watching.json"), "utf8").catch(() => '{"stages":0}'));
+    return { ...now, udid, ...watching2 };
+  } catch {
+    return null;
+  }
+}
+async function currentRuns() {
+  const udids = await readdir4(join6(directory, "runs")).catch(() => []);
+  return (await Promise.all(udids.map(currentRun))).filter((now) => now !== null);
+}
+async function startRun(udid, origin2) {
+  const [xcode, developer] = await Promise.all([run4("xcodebuild", ["-version"]), run4("xcode-select", ["-p"])]).then(
+    (all) => all.map((result) => result.stdout.trim()),
+    () => {
+      throw new Error("xcode-missing: install Xcode and run `xcode-select -s /Applications/Xcode.app`");
+    }
+  );
+  const [built] = await Promise.all([program(xcode), bootDevice(udid)]);
+  const folder = runFolder(udid), key = randomBytes(24).toString("hex"), before = await currentRun(udid);
+  if (before) process.kill(before.pid);
+  await rm5(folder, { recursive: true, force: true });
+  await mkdir5(folder, { recursive: true, mode: 448 });
+  writeFileSync(join6(folder, "events.jsonl"), "");
+  const child2 = spawn2(built, [developer, udid, origin2, folder], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LIVE_SCREEN_TOKEN: key, LIVE_SCREEN_NODE: process.execPath, LIVE_SCREEN_TOOLS: process.argv[1] } });
+  const said = await new Promise((done) => {
+    const late = setTimeout(() => done({ error: "live-screen-start-timeout" }), 6e4);
+    child2.once("error", (error62) => {
+      clearTimeout(late);
+      done({ error: `live-screen-start:${error62.message}` });
+    });
+    child2.once("exit", (code) => {
+      clearTimeout(late);
+      done({ error: `live-screen-ended:${code}` });
+    });
+    let text = "";
+    child2.stdout.on("data", (part) => {
+      text += part;
+      const line = /^(.*)\n/.exec(text);
+      if (line) {
+        clearTimeout(late);
+        done(JSON.parse(line[1]));
+      }
+    });
+  });
+  if (!said.port) {
+    child2.kill();
+    await rm5(folder, { recursive: true, force: true });
+    throw new Error(said.error ?? "live-screen-start");
+  }
+  child2.stdout.destroy();
+  child2.removeAllListeners();
+  child2.unref();
+  const started = { pid: child2.pid, port: said.port, key, origin: origin2 };
+  await writeFile3(join6(folder, "run.json"), JSON.stringify(started), { mode: 384 });
+  return started;
+}
+async function simLive(input2) {
+  const address = new URL(input2.address.replace(/^https:\/\/www\./, "https://"));
+  const local = address.protocol === "http:" && address.hostname === "localhost";
+  if (!local && !(address.protocol === "https:" && address.hostname === "crescreendo.com")) throw new Error("crescreendo-address-required: pass the set's editorUrl, or `appOrigin` from get_capabilities");
+  const set2 = /^\/(?:[a-z]{2}\/)?dashboard\/apps\/[^/]+\/edit$/.test(address.pathname);
+  const device = input2.device ? await resolveDevice(input2.device) : null;
+  const at = (path2, live2) => ({ url: `${address.origin}${path2}#live=${live2.port}.${live2.key}` });
+  if (set2) {
+    const runs = (await currentRuns()).filter((now2) => now2.origin === address.origin && (!device || now2.udid === device.udid));
+    const waiting = runs.filter((now2) => now2.stages > 0);
+    if (waiting.length > 1) throw new Error(`device-needed: sets are awaited from ${waiting.length} Simulators; pass --device <udid>`);
+    if (waiting[0]) {
+      tellLive(waiting[0].udid, { type: "open", path: address.pathname });
+      return { shown: "The page that shows the Simulator opens the set by itself. Do not open another." };
+    }
+    if (runs.length !== 1) return { url: input2.address };
+    tellLive(runs[0].udid, { type: "open", path: address.pathname });
+    return at(address.pathname, runs[0]);
+  }
+  const { udid } = device ?? await resolveDevice();
+  if (isAndroid(udid)) throw new Error("live-ios-only: the editor shows the iOS Simulator live, not an Android emulator");
+  const now = await currentRun(udid), kept = now?.origin === address.origin ? now : null;
+  const live = kept ?? await startRun(udid, address.origin);
+  if (input2.fresh) tellLive(udid, { type: "start", at: Date.now() });
+  if (input2.name) tellLive(udid, { type: "app", name: input2.name });
+  return kept?.stages ? { shown: "A page shows it already." } : at("/dashboard/apps/live/edit", live);
+}
+var SITE = process.env.CRESCREENDO_TEST_ORIGIN ?? "https://crescreendo.com";
+var workFile = (udid) => join6(runFolder(udid), "working-folder");
+async function workedOn(folder) {
+  const udids = await readdir4(join6(directory, "runs")).catch(() => []);
+  if (!folder) return udids.length === 1 ? udids : [];
+  const inFolder = await Promise.all(udids.map((udid) => readFile2(workFile(udid), "utf8").then((work) => folder === work || folder.startsWith(`${work}/`), () => false)));
+  return udids.filter((_, i2) => inFolder[i2]);
+}
+async function watchWork(udid, work) {
+  if (isAndroid(udid)) return void 0;
+  const opening = join6(directory, "opening", udid);
+  try {
+    await mkdir5(join6(directory, "opening"), { recursive: true });
+    if (await stat(opening).then(({ mtimeMs }) => Date.now() - mtimeMs > 9e4, () => false)) await rm5(opening, { recursive: true, force: true });
+    await mkdir5(opening);
+  } catch (error62) {
+    return error62.code === "EEXIST" ? void 0 : `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
+  }
+  try {
+    const now = await currentRun(udid);
+    if (now?.origin === SITE) {
+      const folder = await readFile2(workFile(udid), "utf8").catch(() => null);
+      if (!work.folder || work.folder === folder) return void 0;
+      if (!folder) {
+        await writeFile3(workFile(udid), work.folder);
+        return void 0;
+      }
+    }
+    for (const name of ["walk.json", "user", "shots"]) await rm5(join6(runFolder(udid), name), { recursive: true, force: true });
+    const live = await simLive({ address: SITE, device: udid, name: work.name, fresh: true });
+    await (work.folder ? writeFile3(workFile(udid), work.folder) : rm5(workFile(udid), { force: true }));
+    if ("url" in live) await run4("open", [live.url]);
+    return `The user's browser shows the Simulator. If they closed it and want it back, run \`crescreendo sim live ${SITE}\` and open the url it gives.`;
+  } catch (error62) {
+    const made = await currentRun(udid);
+    if (made) {
+      process.kill(made.pid);
+      await rm5(runFolder(udid), { recursive: true, force: true });
+    }
+    return `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
+  } finally {
+    await rm5(opening, { recursive: true, force: true });
+  }
+}
+var pixels = async (path2) => createHash2("sha256").update(await sharp7(path2).ensureAlpha().raw().toBuffer()).digest("hex");
+async function tellUpload(path2, sha2562) {
+  try {
+    const { width, height, exif } = await sharp7(path2).metadata();
+    const runs = (await currentRuns()).filter((now) => now.width && (width === now.width && height === now.height || width === now.height && height === now.width));
+    if (!runs.length) return;
+    const sent = await pixels(path2);
+    let from;
+    for (const { udid } of runs) for (const event of await eventsOf(udid)) if (event.type === "capture" && await pixels(event.path).catch(() => null) === sent) from = udid;
+    if (!from) {
+      if (!exif || runs.length > 1) return;
+      from = runs[0].udid;
+      tellLive(from, { type: "capture", id: "upload", path: path2, at: Date.now() });
+    }
+    tellLive(from, { type: "upload", sha256: sha2562 });
+  } catch {
+  }
+}
+
+// packages/cli/src/android-runner.ts
+var sleep2 = (ms) => new Promise((done) => setTimeout(done, ms));
+var PROTOCOL = 1;
+var jar = fileURLToPath2(new URL("../android-runner/runner.jar", import.meta.url));
+var statePath = (udid) => join7(localCache, "android-runner", `${udid}.json`);
+var SIDE = 64;
+var KEYBOARD2 = 2;
+var HOME_KEY = 3;
+var BACK_KEY = 4;
+var TURNS = { portrait: 0, landscapeLeft: 1, landscapeRight: 3 };
+var SHOWN = ["portrait", "landscapeLeft", "portraitUpsideDown", "landscapeRight"];
+var AndroidRunnerError = class extends Error {
+};
+async function converse(state, during) {
+  const socket = connect(state.port, "127.0.0.1");
+  let got = [], size = 0, ended = null, wake = () => {
+  };
+  socket.on("data", (part) => {
+    got.push(part);
+    size += part.length;
+    wake();
+  });
+  socket.on("error", (error62) => {
+    ended = error62;
+    wake();
+  });
+  socket.on("close", () => {
+    ended ??= new Error("the device closed it");
+    wake();
+  });
+  const read = async (length) => {
+    while (size < length) {
+      if (ended) throw ended;
+      await new Promise((done) => {
+        wake = done;
+      });
+    }
+    const all = got.length === 1 ? got[0] : Buffer.concat(got);
+    got = [all.subarray(length)];
+    size = all.length - length;
+    return all.subarray(0, length);
+  };
+  const block = async () => read((await read(4)).readUInt32BE(0));
+  const ask = async (what, body = {}, seconds2 = 30) => {
+    const text = Buffer.from(JSON.stringify({ ...body, do: what, token: state.token })), head = Buffer.alloc(4);
+    head.writeUInt32BE(text.length);
+    const late = setTimeout(() => socket.destroy(new Error(`no answer in ${seconds2}s`)), seconds2 * 1e3);
+    try {
+      socket.write(Buffer.concat([head, text]));
+      const said = JSON.parse((await block()).toString());
+      said.picture = Buffer.from(await block());
+      if (!said.ok) throw new AndroidRunnerError(`runner:${what}: ${said.error ?? "failed"}`);
+      return said;
+    } catch (error62) {
+      throw error62 instanceof AndroidRunnerError ? error62 : new AndroidRunnerError(`runner-unreachable:${what}: ${error62 instanceof Error ? error62.message : String(error62)}`);
+    } finally {
+      clearTimeout(late);
+    }
+  };
+  try {
+    return await during(ask);
+  } finally {
+    socket.destroy();
+  }
+}
+var seconds = (ms) => Math.round(ms) / 1e3;
+var AndroidRunner = class {
+  constructor(udid, state) {
+    this.udid = udid;
+    this.state = state;
+  }
+  udid;
+  state;
+  app;
+  async call(path2, body = {}, _timeoutSeconds) {
+    const began = Date.now();
+    if (path2 === "/act") tellLive(this.udid, { type: "act", do: String(body.do), at: body.point, to: body.to, seconds: body.seconds });
+    const reply = await converse(this.state, (ask) => this.answer(ask, path2, body));
+    return { ...reply, ok: true, ms: Date.now() - began };
+  }
+  async answer(ask, path2, body) {
+    switch (path2) {
+      case "/health":
+        return ask("health");
+      case "/app":
+        return this.open(ask, body);
+      case "/look":
+        return this.look(ask);
+      case "/picture": {
+        const { screen } = await ask("health");
+        let grey = await whole(ask, frameOf(screen));
+        if (body.rect) grey = grey.crop(body.rect);
+        if (body.shortSide) grey = grey.thumbnail(body.shortSide);
+        return { picture: (await grey.png()).toString("base64"), size: [grey.width, grey.height] };
+      }
+      case "/orientation": {
+        const now = async () => SHOWN[(await ask("health")).screen.rotation];
+        const wanted = body.set;
+        if (wanted && await now() !== wanted) {
+          await ask("turn", { to: TURNS[wanted] });
+          for (let i2 = 0; i2 < 20 && await now() !== wanted; i2++) await sleep2(100);
+        }
+        const shown = await now();
+        return { orientation: shown, shown };
+      }
+      case "/settle": {
+        const { screen } = await ask("health");
+        return settle2(ask, frameOf(screen), await small(ask, frameOf(screen)), Date.now(), watching(body));
+      }
+      case "/find": {
+        const { screen } = await ask("health"), frame = frameOf(screen);
+        const template = (await Grey.read(Buffer.from(body.picture, "base64"))).edges();
+        const share3 = (value) => Math.round(value * 1e4) / 1e4;
+        return { matches: (await whole(ask, frame)).edges().matches(template, body.count).map(({ x: x2, y, score }) => ({ point: [share3(x2 / frame.width), share3(y / frame.height)], score: seconds(score * 1e3) })) };
+      }
+      case "/act":
+        return this.act(ask, body);
+      case "/about":
+        return ask("app", { app: body.bundleId });
+      case "/strings":
+        return ask("strings", { app: body.bundleId, from: body.from, to: body.to });
+      default:
+        throw new AndroidRunnerError(`unknown path ${path2}`);
+    }
+  }
+  async open(ask, { bundleId, launch, arguments: extras }) {
+    this.app = bundleId;
+    if (launch || await appInFront(this.udid) !== this.app) await openApp(this.udid, this.app, Boolean(launch), extras);
+    const frame = frameOf((await ask("health")).screen);
+    return { state: "foreground", frame: [0, 0, frame.width, frame.height] };
+  }
+  held() {
+    if (!this.app) throw new AndroidRunnerError("no app: call /app first");
+    return this.app;
+  }
+  async look(ask) {
+    const app = this.held(), seen = await ask("look");
+    const front = seen.windows.some((window) => window.active && window.app === app) ? app : await appInFront(this.udid);
+    const listed2 = listedScreen(seen, app, await askerOf(this.udid), () => front === app);
+    if (listed2) return listed2;
+    const { width, height } = frameOf(seen.screen);
+    return { frame: [0, 0, width, height], elements: [], tree: "unavailable", treeError: "it is not in front; the next action brings it back" };
+  }
+  /** Performs one action and reports what the screen did, as Commands.swift `act` does. */
+  async act(ask, body) {
+    this.held();
+    const { screen } = await ask("health"), frame = frameOf(screen);
+    const kind = body.do, options = watching(body, kind !== "home"), reaction = (body.reaction ?? 1) * 1e3;
+    const before = await whole(ask, frame);
+    const kept = body.keep ? { picture: (await before.crop(body.keep).png()).toString("base64") } : {};
+    const pixel = (share3) => {
+      const [x2, y] = share3;
+      return [x2 * screen.width, y * screen.height];
+    };
+    const untouched = { reacted: null, settled: true, rest: "still", settle: 0, waited: 0, tree: "unchecked" };
+    const calling = Date.now();
+    let typing;
+    if (kind === "tap" || kind === "longPress") {
+      const [x2, y] = pixel(body.point), held = kind === "tap" ? 50 : (body.seconds ?? 1) * 1e3;
+      await ask("touch", { path: [[x2, y, 0], [x2, y, held]] });
+    } else if (kind === "swipe") {
+      const [x2, y] = pixel(body.point), [toX, toY] = pixel(body.to), held = Math.round((body.seconds ?? 0.05) * 1e3);
+      await ask("touch", { path: [[x2, y, 0], [x2, y, held], [toX, toY, held + 300]] });
+    } else if (kind === "type") {
+      const text = body.text;
+      let was;
+      try {
+        was = (await ask("type", { text })).field;
+      } catch (error62) {
+        const field2 = (await ask("focus")).field;
+        return { ...kept, ...untouched, acting: seconds(Date.now() - calling), typing: { ...field2 ? { into: "field", field: named(field2), before: field2.text ?? "", after: null } : { into: "keyboard", screenChanged: false }, failed: error62 instanceof Error ? error62.message : String(error62) } };
+      }
+      if (was) {
+        const field2 = named(was), before2 = was.text ?? "";
+        typing = async () => {
+          const now = (await ask("focus")).field;
+          return { into: "field", field: field2, before: before2, after: now && JSON.stringify(named(now)) === JSON.stringify(field2) ? now.text ?? "" : null };
+        };
+      } else {
+        const seen = await ask("look"), keyboard = seen.windows.find((window) => window.type === KEYBOARD2);
+        if (!keyboard) return { ...kept, ...untouched, acting: 0, typing: { into: "nothing" } };
+        const box2 = placeOf(keyboard.box, screen.density);
+        try {
+          await ask("keys", { text });
+        } catch (error62) {
+          return { ...kept, ...untouched, acting: seconds(Date.now() - calling), typing: { into: "keyboard", screenChanged: false, failed: error62 instanceof Error ? error62.message : String(error62) } };
+        }
+        typing = async (after2) => ({ into: "keyboard", screenChanged: after2.differs(before, box2) });
+      }
+    } else if (kind === "home" || kind === "back") {
+      await ask("key", { code: kind === "home" ? HOME_KEY : BACK_KEY });
+    } else throw new AndroidRunnerError("do must be tap, longPress, swipe, type, home or back");
+    const acted = Date.now();
+    const { reacted, settled, after } = await watch(ask, frame, before, acted, reaction, options);
+    return { ...kept, acting: seconds(acted - calling), reacted, ...settled, waited: seconds(Date.now() - acted), ...typing ? { typing: await typing(after) } : {} };
+  }
+};
+var named = (node2) => {
+  const { type, id, label: label2 } = elementOf(node2, 1);
+  return { type, ...id ? { id } : {}, ...label2 ? { label: label2 } : {} };
+};
+var asker;
+var askerOf = (udid) => asker ??= shell(udid, "cmd", "package", "resolve-activity", "--brief", "-a", "android.content.pm.action.REQUEST_PERMISSIONS").then((said) => /^([\w.]+)\//m.exec(said)?.[1], () => void 0);
+async function pictureOf(ask, width, height) {
+  return new Grey(width, height, (await ask("grey", { width, height })).picture);
+}
+var whole = (ask, frame) => pictureOf(ask, frame.width, frame.height);
+var small = (ask, { width, height }) => {
+  const scale = SIDE / Math.min(width, height);
+  return pictureOf(ask, Math.round(width * scale), Math.round(height * scale));
+};
+var watching = (body, tree = true) => ({ quiet: body.quiet ?? 0.5, timeout: body.timeout ?? 10, threshold: body.threshold ?? 2e-3, tree: body.tree ?? tree });
+async function settle2(ask, frame, from, since, { quiet, timeout, threshold, tree }) {
+  const began = Date.now(), read = () => ask("look").then(fingerprint, () => null);
+  let reference = from, lastChange = since, frames = 0, changes = 0, said = tree ? await read() : null, lastWords = since;
+  const known = said !== null;
+  const reply = (settled, rest) => ({ settled, rest, settle: seconds(Date.now() - began), frames, changes, tree: !tree ? "unchecked" : known ? "read" : "unavailable" });
+  while (true) {
+    const now = Date.now(), still = now - lastChange >= quiet * 1e3, unsaid = now - lastWords;
+    if (known) {
+      if (still && unsaid >= quiet * 1e3) return reply(true, "still");
+      if (unsaid >= 2 * quiet * 1e3) return reply(true, "moving");
+    } else if (still) return reply(true, "still");
+    if (now - began >= timeout * 1e3) return reply(false, "unsettled");
+    const thumb = await small(ask, frame);
+    frames++;
+    if (thumb.distance(reference) > threshold) {
+      reference = thumb;
+      lastChange = Date.now();
+      changes++;
+    }
+    if (known) {
+      const next = await read();
+      if (next === null || next !== said) {
+        said = next ?? said;
+        lastWords = Date.now();
+      }
+    }
+  }
+}
+async function watch(ask, frame, before, acted, window, options) {
+  const start = await small(ask, frame);
+  let quietSince = acted;
+  while (true) {
+    let changed = null;
+    while (changed === null && Date.now() - acted < window) if ((await whole(ask, frame)).differs(before)) changed = Date.now();
+    const settled = await settle2(ask, frame, changed === null ? start : await small(ask, frame), changed ?? quietSince, options);
+    const after = await whole(ask, frame);
+    if (changed === null) return { reacted: null, settled, after };
+    if (after.differs(before)) return { reacted: seconds(changed - acted), settled, after };
+    if (Date.now() - acted >= window) return { reacted: null, settled, after };
+    quietSince = Date.now();
+  }
+}
+var readState = (udid) => readFile3(statePath(udid), "utf8").then((text) => JSON.parse(text), () => null);
+var healthy = (state) => converse(state, (ask) => ask("health", {}, 5)).then(({ protocol }) => protocol === PROTOCOL, () => false);
+var endRunner = (udid) => script(udid, 'pkill -f "[c]om.crescreendo.runner.Runner"; rm -f /data/local/tmp/crescreendo-runner*.log').catch(() => void 0);
+async function connectAndroid(udid, log = () => void 0) {
+  const source3 = createHash3("sha256").update(await readFile3(jar)).digest("hex").slice(0, 16), before = await readState(udid);
+  if (before?.source === source3 && await healthy(before)) return new AndroidRunner(udid, before);
+  if (before) await stopAndroid(udid);
+  log(`Starting ${udid.replaceAll("_", " ")}…`);
+  await bootEmulator(udid);
+  const name = `crescreendo-runner-${randomBytes2(6).toString("hex")}`, token = randomBytes2(24).toString("hex"), place = `/data/local/tmp/crescreendo-runner-${source3}.jar`;
+  await endRunner(udid);
+  await adbOn(udid, "push", jar, place);
+  await script(udid, `CLASSPATH=${place} nohup app_process / com.crescreendo.runner.Runner ${name} ${token} >/data/local/tmp/${name}.log 2>&1 </dev/null &`);
+  const port = Number((await adbOn(udid, "forward", "tcp:0", `localabstract:${name}`)).toString().trim()), state = { socket: name, token, port, source: source3 };
+  for (const until = Date.now() + 3e4; !await healthy(state); await sleep2(200)) {
+    const said = await script(udid, `cat /data/local/tmp/${name}.log`).catch(() => "");
+    if (/already registered/.test(said)) throw new AndroidRunnerError("runner-start-failed: another tool is reading the emulator's screen (Android lets in one at a time): stop Appium, Maestro, `uiautomator` or the UI test that runs");
+    if (said || Date.now() > until) throw new AndroidRunnerError(`runner-start-failed: ${said.slice(0, 800) || "the program on the device did not answer"}`);
+  }
+  await mkdir6(join7(localCache, "android-runner"), { recursive: true });
+  await writeFile4(statePath(udid), JSON.stringify(state), { mode: 384 });
+  return new AndroidRunner(udid, state);
+}
+async function stopAndroid(udid) {
+  const state = await readState(udid);
+  if (!state) return { stopped: false };
+  await converse(state, (ask) => ask("quit", {}, 2)).catch(() => void 0);
+  await endRunner(udid);
+  await adbOn(udid, "forward", "--remove", `tcp:${state.port}`).catch(() => void 0);
+  await plainBar(udid).catch(() => void 0);
+  await rm6(statePath(udid), { force: true });
+  return { stopped: true };
+}
+
+// packages/cli/src/ios-runner.ts
+import { spawn as spawn3, execFile as execFile5 } from "node:child_process";
+import { createHash as createHash4, randomBytes as randomBytes3 } from "node:crypto";
+import { closeSync, openSync } from "node:fs";
+import { mkdir as mkdir7, readFile as readFile4, readdir as readdir5, rename as rename4, rm as rm7, writeFile as writeFile5 } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join as join8, relative } from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+import { promisify as promisify5 } from "node:util";
+var run5 = promisify5(execFile5);
+var sleep3 = (ms) => new Promise((done) => setTimeout(done, ms));
+var PROTOCOL2 = 4;
+var source2 = fileURLToPath3(new URL("../ios-runner/", import.meta.url));
+var cache = join8(localCache, "ios-runner");
+var RunnerError = class extends Error {
+};
+async function files(directory2) {
+  const out = [];
+  for (const entry of await readdir5(directory2, { withFileTypes: true })) {
+    const path2 = join8(directory2, entry.name);
+    if (entry.isDirectory()) out.push(...await files(path2));
+    else if (entry.isFile()) out.push(path2);
+  }
+  return out.sort();
+}
+async function sourceHash() {
+  const hash2 = createHash4("sha256");
+  for (const file2 of await files(source2)) hash2.update(relative(source2, file2)).update("\0").update(await readFile4(file2)).update("\0");
+  return hash2.digest("hex").slice(0, 16);
+}
+async function buildKey() {
+  const xcode = await run5("xcodebuild", ["-version"]).then((result) => result.stdout, () => {
+    throw new RunnerError("xcode-missing: install Xcode and run `xcode-select -s /Applications/Xcode.app`");
+  });
+  return createHash4("sha256").update(await sourceHash()).update(xcode).digest("hex").slice(0, 16);
+}
+async function testRun(directory2) {
+  const products = join8(directory2, "Build", "Products");
+  const found = (await readdir5(products).catch(() => [])).find((name) => name.endsWith(".xctestrun"));
+  return found ? join8(products, found) : null;
+}
+async function buildRunner() {
+  const key = await buildKey();
+  const directory2 = join8(cache, "builds", key);
+  const ready = await testRun(directory2);
+  if (ready) return { key, xctestrun: ready, built: false };
+  await mkdir7(join8(cache, "builds"), { recursive: true });
+  const working = `${directory2}.building-${process.pid}`, log = `${directory2}.log`;
+  await rm7(working, { recursive: true, force: true });
+  const started = Date.now();
+  try {
+    await run5("xcodebuild", [
+      "build-for-testing",
+      "-project",
+      join8(source2, "CrescreendoRunner.xcodeproj"),
+      "-scheme",
+      "RunnerUITests",
+      "-destination",
+      "generic/platform=iOS Simulator",
+      "-derivedDataPath",
+      working,
+      "-quiet"
+    ], { maxBuffer: 64 << 20 });
+  } catch (error62) {
+    const output2 = String(error62.stderr ?? "") + String(error62.stdout ?? "");
+    await writeFile5(log, output2);
+    const errors = output2.split("\n").filter((line) => /error:/.test(line)).slice(0, 8).join("\n");
+    throw new RunnerError(`runner-build-failed (log: ${log})
+${errors || output2.slice(-1500)}`);
+  }
+  await rename4(working, directory2).catch(async () => rm7(working, { recursive: true, force: true }));
+  const xctestrun = await testRun(directory2);
+  if (!xctestrun) throw new RunnerError(`runner-build-incomplete: no .xctestrun in ${directory2}`);
+  return { key, xctestrun, built: true, seconds: Math.round((Date.now() - started) / 100) / 10 };
+}
+var START_LIMIT = 3e5;
+var statePath2 = (udid) => join8(cache, "devices", `${udid}.json`);
+async function readState2(udid) {
+  try {
+    return JSON.parse(await readFile4(statePath2(udid), "utf8"));
+  } catch {
+    return null;
+  }
+}
+var writeState = (udid, state) => writeFile5(statePath2(udid), JSON.stringify(state), { mode: 384 });
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function freePort() {
+  return new Promise((done, fail) => {
+    const server = createServer();
+    server.unref();
+    server.on("error", fail);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close(() => typeof address === "object" && address ? done(address.port) : fail(new Error("no-port")));
+    });
+  });
+}
+var Runner = class {
+  constructor(udid, state) {
+    this.udid = udid;
+    this.state = state;
+  }
+  udid;
+  state;
+  async call(path2, body = {}, timeoutSeconds = 120) {
+    let response;
+    if (path2 === "/act") this.show(body);
+    try {
+      response = await fetch(`http://127.0.0.1:${this.state.port}${path2}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-runner-token": this.state.token },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutSeconds * 1e3)
+      });
+    } catch (error62) {
+      throw new RunnerError(`runner-unreachable:${path2}: ${error62 instanceof Error ? error62.message : String(error62)}`);
+    }
+    const reply = await response.json();
+    if (!reply.ok) throw new RunnerError(`runner:${path2}: ${reply.error ?? "failed"}`);
+    return reply;
+  }
+  /** Whoever watches the Simulator sees the touch where it is made. */
+  show({ do: kind, point: point2, to, seconds: seconds2 }) {
+    tellLive(this.udid, { type: "act", do: String(kind), at: point2, to, seconds: seconds2 });
+  }
+};
+async function healthy2(udid, state) {
+  try {
+    const reply = await new Runner(udid, state).call("/health", {}, 2);
+    return reply.protocol === PROTOCOL2;
+  } catch {
+    return false;
+  }
+}
+var starting = (state) => !state.ready && !!state.startedAt && Date.now() - state.startedAt < START_LIMIT && alive(state.pid);
+async function whenReady(udid, state) {
+  const logFile = join8(cache, "devices", `${udid}.log`);
+  while (Date.now() - state.startedAt < START_LIMIT) {
+    if (await healthy2(udid, state)) return new Runner(udid, state);
+    if (!alive((await readState2(udid) ?? state).pid)) {
+      const text = await readFile4(logFile, "utf8").catch(() => "");
+      await rm7(statePath2(udid), { force: true });
+      throw new RunnerError(`runner-start-failed (log: ${logFile})
+${text.split("\n").filter((line) => /error|fail/i.test(line)).slice(0, 8).join("\n") || text.slice(-1500)}`);
+    }
+    await sleep3(250);
+  }
+  await stopRunner(udid);
+  throw new RunnerError(`runner-start-timeout (log: ${logFile})`);
+}
+function endWithRunner(runner, xcodebuild) {
+  spawn3("/bin/sh", ["-c", 'while kill -0 "$1" 2>/dev/null; do sleep 2; done; kill "$2" 2>/dev/null', "sh", String(runner), String(xcodebuild)], { detached: true, stdio: "ignore" }).unref();
+}
+async function connectRunner(udid, log = () => void 0) {
+  const wanted = await sourceHash();
+  const follow = (state2) => {
+    log("The app runner is still starting…");
+    return whenReady(udid, state2);
+  };
+  const existing = await readState2(udid);
+  if (existing && existing.source === wanted) {
+    if (starting(existing)) return follow(existing);
+    if (await healthy2(udid, existing)) return new Runner(udid, existing);
+  }
+  if (existing) await stopRunner(udid);
+  const device = (await listSimulators()).find((item) => item.udid === udid);
+  if (!device) throw new RunnerError(`device-not-found:${udid}`);
+  if (device.state !== "Booted") {
+    log(`Booting ${device.name}…`);
+    await bootDevice(udid);
+  }
+  log("Preparing the app runner (built once per Xcode version)…");
+  const build = await buildRunner();
+  if (build.built) log(`Built the app runner in ${build.seconds}s.`);
+  const state = { port: await freePort(), token: randomBytes3(24).toString("hex"), pid: process.pid, build: build.key, source: wanted, startedAt: Date.now() };
+  await mkdir7(join8(cache, "devices"), { recursive: true });
+  const claimed = await writeFile5(statePath2(udid), JSON.stringify(state), { mode: 384, flag: "wx" }).then(() => true, (error62) => {
+    if (error62.code === "EEXIST") return false;
+    throw error62;
+  });
+  if (!claimed) return connectRunner(udid, log);
+  const out = openSync(join8(cache, "devices", `${udid}.log`), "w");
+  const child2 = spawn3("xcodebuild", [
+    "test-without-building",
+    "-xctestrun",
+    build.xctestrun,
+    "-destination",
+    `platform=iOS Simulator,id=${udid}`,
+    "-only-testing:RunnerUITests/RunnerTests/testServe"
+  ], {
+    detached: true,
+    stdio: ["ignore", out, out],
+    // xcodebuild hands TEST_RUNNER_-prefixed variables to the test, without the prefix.
+    env: { ...process.env, TEST_RUNNER_CRESCREENDO_RUNNER_PORT: String(state.port), TEST_RUNNER_CRESCREENDO_RUNNER_TOKEN: state.token }
+  });
+  child2.unref();
+  closeSync(out);
+  state.pid = child2.pid ?? 0;
+  await writeState(udid, state);
+  const runner = await whenReady(udid, state);
+  await writeState(udid, { ...state, ready: true });
+  endWithRunner((await runner.call("/health")).pid, state.pid);
+  return runner;
+}
+async function stopRunner(udid) {
+  const state = await readState2(udid);
+  if (!state) return { stopped: false };
+  await new Runner(udid, state).call("/quit", {}, 2).catch(() => void 0);
+  for (let i2 = 0; i2 < 50 && state.pid && alive(state.pid); i2++) await sleep3(100);
+  if (state.pid && alive(state.pid)) process.kill(state.pid, "SIGTERM");
+  await rm7(statePath2(udid), { force: true });
+  return { stopped: true };
+}
+
+// packages/cli/src/app-runner.ts
+var connectRunner2 = (udid, log) => isAndroid(udid) ? connectAndroid(udid, log) : connectRunner(udid, log);
+var stopRunner2 = (udid) => isAndroid(udid) ? stopAndroid(udid) : stopRunner(udid);
 
 // packages/cli/src/flow-target.ts
 var CONTAINERS = /* @__PURE__ */ new Set(["application", "window"]);
 var PICTURE_MIN_SCORE = 0.9;
 var PICTURE_MIN_MARGIN = 0.25;
-var round3 = (value) => Math.round(value * 1e4) / 1e4;
+var round4 = (value) => Math.round(value * 1e4) / 1e4;
 var clamp = (value) => Math.min(1, Math.max(0, value));
 var contains = ([x2, y, w, h], [px, py]) => px >= x2 && px <= x2 + w && py >= y && py <= y + h;
 var area = ([, , w, h]) => w * h;
@@ -23415,10 +24608,10 @@ function gap([ax, ay, aw, ah], [bx, by, bw, bh]) {
   return Math.hypot(dx, dy);
 }
 var toShares = (rect2, app) => [
-  round3(clamp(rect2[0] / app.width)),
-  round3(clamp(rect2[1] / app.height)),
-  round3(clamp(rect2[2] / app.width)),
-  round3(clamp(rect2[3] / app.height))
+  round4(clamp(rect2[0] / app.width)),
+  round4(clamp(rect2[1] / app.height)),
+  round4(clamp(rect2[2] / app.width)),
+  round4(clamp(rect2[3] / app.height))
 ];
 var toPoints = (rect2, app) => [rect2[0] * app.width, rect2[1] * app.height, rect2[2] * app.width, rect2[3] * app.height];
 function visibleElements(elements) {
@@ -23433,6 +24626,9 @@ function ancestors(elements, index) {
   const chain = [];
   for (let at = elements[index]?.parent; at !== void 0; at = elements[at]?.parent) chain.push(at);
   return chain;
+}
+function outermost(elements, indexes) {
+  return indexes.filter((index) => !ancestors(elements, index).some((parent) => indexes.includes(parent)));
 }
 function pathOf(elements, index) {
   return [...ancestors(elements, index).reverse(), index].map((at) => {
@@ -23456,7 +24652,7 @@ function elementAt(elements, point2) {
   return best < 0 ? null : best;
 }
 function describeTarget(elements, app, point2) {
-  const shares = [round3(clamp(point2[0] / app.width)), round3(clamp(point2[1] / app.height))];
+  const shares = [round4(clamp(point2[0] / app.width)), round4(clamp(point2[1] / app.height))];
   if (!elements.length) return { index: null, target: { type: "unknown", frame: [0, 0, 1, 1], point: shares } };
   const index = elementAt(elements, point2);
   if (index === null) return { index, target: { type: "screen", frame: [0, 0, 1, 1], point: shares } };
@@ -23475,8 +24671,8 @@ function describeTarget(elements, app, point2) {
     }
   };
 }
-function rectAround(point2, within, app, side = 120) {
-  const [x2, y, w, h] = within, [px, py] = point2;
+function rectAround(point2, within2, app, side = 120) {
+  const [x2, y, w, h] = within2, [px, py] = point2;
   const left = Math.max(x2, px - side / 2, 0), top = Math.max(y, py - side / 2, 0);
   const right = Math.min(x2 + w, px + side / 2, app.width), bottom = Math.min(y + h, py + side / 2, app.height);
   return [Math.round(left), Math.round(top), Math.max(1, Math.round(right - left)), Math.max(1, Math.round(bottom - top))];
@@ -23493,14 +24689,14 @@ function findTarget(target2, elements, translate = (text) => [text]) {
   const pool = elements.map((element, index) => ({ element, index })).filter(({ element }) => !CONTAINERS.has(element.type));
   const labels = target2.label ? translate(target2.label) : [];
   const parts = target2.contains ? translate(target2.contains) : [];
-  const named = (element) => target2.contains ? parts.some((part) => (element.label ?? "").includes(part)) : labels.includes(element.label ?? "");
+  const named2 = (element) => target2.contains ? parts.some((part) => (element.label ?? "").includes(part)) : labels.includes(element.label ?? "");
   const wantedNear = new Set((target2.near ?? []).flatMap(translate));
   const path2 = target2.path?.join("/");
   const nearCount = (index) => nearTexts(elements, index).filter((label2) => wantedNear.has(label2)).length;
   const narrow = (items) => {
     const filters = [
       ({ element }) => element.type === target2.type,
-      ({ element }) => !(target2.label || target2.contains) || named(element)
+      ({ element }) => !(target2.label || target2.contains) || named2(element)
     ];
     let left = items;
     for (const keep of filters) {
@@ -23532,7 +24728,7 @@ function findTarget(target2, elements, translate = (text) => [text]) {
     if (result) return result;
   }
   if (target2.label || target2.contains) {
-    const result = decide("label", pool.filter(({ element }) => named(element)));
+    const result = decide("label", pool.filter(({ element }) => named2(element)));
     if (result) return result;
   }
   if (!target2.id && !target2.label && wantedNear.size) {
@@ -23545,215 +24741,111 @@ function findTarget(target2, elements, translate = (text) => [text]) {
 function judgePicture(matches) {
   const [first, second] = matches;
   if (!first || first.score < PICTURE_MIN_SCORE) return { status: "missing", score: first?.score ?? null, margin: null };
-  const margin = round3(first.score - (second?.score ?? 0));
+  const margin = round4(first.score - (second?.score ?? 0));
   if (margin < PICTURE_MIN_MARGIN) return { status: "ambiguous", score: first.score, margin };
   return { status: "found", point: first.point, score: first.score, margin };
 }
 
-// packages/cli/src/ios-runner.ts
-import { spawn, execFile as execFile3 } from "node:child_process";
-import { createHash as createHash2, randomBytes } from "node:crypto";
-import { closeSync, openSync } from "node:fs";
-import { mkdir as mkdir4, readFile as readFile2, readdir as readdir3, rename as rename3, rm as rm4, writeFile as writeFile2 } from "node:fs/promises";
-import { createServer } from "node:net";
-import { join as join5, relative } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify as promisify3 } from "node:util";
-var run3 = promisify3(execFile3);
-var sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-var PROTOCOL = 3;
-var source = fileURLToPath(new URL("../ios-runner/", import.meta.url));
-var cache = join5(localCache, "ios-runner");
-var RunnerError = class extends Error {
-};
-async function files(directory) {
-  const out = [];
-  for (const entry of await readdir3(directory, { withFileTypes: true })) {
-    const path2 = join5(directory, entry.name);
-    if (entry.isDirectory()) out.push(...await files(path2));
-    else if (entry.isFile()) out.push(path2);
-  }
-  return out.sort();
-}
-async function sourceHash() {
-  const hash2 = createHash2("sha256");
-  for (const file2 of await files(source)) hash2.update(relative(source, file2)).update("\0").update(await readFile2(file2)).update("\0");
-  return hash2.digest("hex").slice(0, 16);
-}
-async function buildKey() {
-  const xcode = await run3("xcodebuild", ["-version"]).then((result) => result.stdout, () => {
-    throw new RunnerError("xcode-missing: install Xcode and run `xcode-select -s /Applications/Xcode.app`");
-  });
-  return createHash2("sha256").update(await sourceHash()).update(xcode).digest("hex").slice(0, 16);
-}
-async function testRun(directory) {
-  const products = join5(directory, "Build", "Products");
-  const found = (await readdir3(products).catch(() => [])).find((name) => name.endsWith(".xctestrun"));
-  return found ? join5(products, found) : null;
-}
-async function buildRunner() {
-  const key = await buildKey();
-  const directory = join5(cache, "builds", key);
-  const ready = await testRun(directory);
-  if (ready) return { key, xctestrun: ready, built: false };
-  await mkdir4(join5(cache, "builds"), { recursive: true });
-  const working = `${directory}.building-${process.pid}`, log = `${directory}.log`;
-  await rm4(working, { recursive: true, force: true });
-  const started = Date.now();
+// packages/cli/src/recording.ts
+import { spawn as spawn4 } from "node:child_process";
+import { closeSync as closeSync2, openSync as openSync2 } from "node:fs";
+import { mkdir as mkdir9, readFile as readFile6, readdir as readdir7, rm as rm10, stat as stat3, writeFile as writeFile8 } from "node:fs/promises";
+import { join as join11, resolve as resolve4 } from "node:path";
+
+// packages/cli/src/turn.ts
+import { existsSync as existsSync3 } from "node:fs";
+import { mkdir as mkdir8, readFile as readFile5, readdir as readdir6, rm as rm8, writeFile as writeFile6 } from "node:fs/promises";
+import { join as join9 } from "node:path";
+var sleep4 = (ms) => new Promise((done) => setTimeout(done, ms));
+var WAIT_MS = 9e4;
+var has = async (path2) => readFile5(path2).then(() => true, () => false);
+async function isUsers(udid) {
+  const folder = runFolder(udid);
+  if (!await has(join9(folder, "turn.json"))) return false;
   try {
-    await run3("xcodebuild", [
-      "build-for-testing",
-      "-project",
-      join5(source, "CrescreendoRunner.xcodeproj"),
-      "-scheme",
-      "RunnerUITests",
-      "-destination",
-      "generic/platform=iOS Simulator",
-      "-derivedDataPath",
-      working,
-      "-quiet"
-    ], { maxBuffer: 64 << 20 });
-  } catch (error62) {
-    const output2 = String(error62.stderr ?? "") + String(error62.stdout ?? "");
-    await writeFile2(log, output2);
-    const errors = output2.split("\n").filter((line) => /error:/.test(line)).slice(0, 8).join("\n");
-    throw new RunnerError(`runner-build-failed (log: ${log})
-${errors || output2.slice(-1500)}`);
-  }
-  await rename3(working, directory).catch(async () => rm4(working, { recursive: true, force: true }));
-  const xctestrun = await testRun(directory);
-  if (!xctestrun) throw new RunnerError(`runner-build-incomplete: no .xctestrun in ${directory}`);
-  return { key, xctestrun, built: true, seconds: Math.round((Date.now() - started) / 100) / 10 };
-}
-var statePath = (udid) => join5(cache, "devices", `${udid}.json`);
-async function readState(udid) {
-  try {
-    return JSON.parse(await readFile2(statePath(udid), "utf8"));
-  } catch {
-    return null;
-  }
-}
-function alive(pid) {
-  try {
-    process.kill(pid, 0);
+    process.kill(JSON.parse(await readFile5(join9(folder, "run.json"), "utf8")).pid, 0);
     return true;
   } catch {
     return false;
   }
 }
-async function freePort() {
-  return new Promise((done, fail) => {
-    const server = createServer();
-    server.unref();
-    server.on("error", fail);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => typeof address === "object" && address ? done(address.port) : fail(new Error("no-port")));
-    });
-  });
+async function noteWalk(udid, walk) {
+  if (existsSync3(runFolder(udid))) await writeFile6(join9(runFolder(udid), "walk.json"), JSON.stringify(walk)).catch(() => void 0);
 }
-var Runner = class {
-  constructor(udid, state) {
-    this.udid = udid;
-    this.state = state;
-  }
-  udid;
-  state;
-  async call(path2, body = {}, timeoutSeconds = 120) {
-    let response;
-    try {
-      response = await fetch(`http://127.0.0.1:${this.state.port}${path2}`, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-runner-token": this.state.token },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(timeoutSeconds * 1e3)
-      });
-    } catch (error62) {
-      throw new RunnerError(`runner-unreachable:${path2}: ${error62 instanceof Error ? error62.message : String(error62)}`);
-    }
-    const reply = await response.json();
-    if (!reply.ok) throw new RunnerError(`runner:${path2}: ${reply.error ?? "failed"}`);
-    return reply;
-  }
+async function currentWalk(udid) {
+  return readFile5(join9(runFolder(udid), "walk.json"), "utf8").then((text) => JSON.parse(text), () => null);
+}
+async function keepUserTurn(udid, turn2) {
+  const folder = join9(runFolder(udid), "user");
+  await mkdir8(folder, { recursive: true });
+  await writeFile6(join9(folder, `${Date.now()}.json`), JSON.stringify(turn2));
+}
+var SAID = {
+  back: "The user took the app over in the editor, used it and handed it back.",
+  go: "Go on from the screen they left.",
+  kept: "Their steps are in `flow`, `take` holds the recording, and `stills` are the screens they stayed on. Look at them, name their part with `sim section`, and use them as your own.",
+  lost: "Some of what they did could not be recorded.",
+  paused: "They had the recording paused for some of it: what they did then is in no step, so a run of this flow does not do it. Where it needs that, go on in a new flow file, which starts with the app's data as it is now.",
+  unclear: "What is in `unclear` could not be told: see it in the recording. A run of the flow stops there until you fix those steps.",
+  password: "They typed a password. It is not kept, so a run of this flow stops there: go on in a new flow file, which starts with the app's data as it is now."
 };
-async function healthy(udid, state) {
+async function userTurns(udid) {
+  const folder = join9(runFolder(udid), "user");
+  const names = (await readdir6(folder).catch(() => [])).sort();
+  if (!names.length) return null;
+  const turns = await Promise.all(names.map(async (name) => JSON.parse(await readFile5(join9(folder, name), "utf8"))));
+  await Promise.all(names.map((name) => rm8(join9(folder, name), { force: true })));
+  const all = (of) => turns.flatMap((turn2) => of(turn2) ?? []);
+  const kept = turns.some((turn2) => turn2.kept), unclear = all((turn2) => turn2.unclear), password = turns.some((turn2) => turn2.password);
+  const takes = all((turn2) => turn2.take ? [turn2.take] : []), flows = [...new Set(all((turn2) => turn2.flow ? [turn2.flow] : []))];
+  return {
+    said: [SAID.back, ...kept ? [SAID.kept] : [], ...turns.some((turn2) => turn2.lost) ? [SAID.lost] : [], ...turns.some((turn2) => turn2.paused) ? [SAID.paused] : [], ...unclear.length ? [SAID.unclear] : [], ...password ? [SAID.password] : [], SAID.go].join(" "),
+    ...kept ? { did: all((turn2) => turn2.steps), flow: flows.length === 1 ? flows[0] : flows, take: takes.length === 1 ? takes[0] : takes, stills: all((turn2) => turn2.stills) } : {},
+    ...unclear.length ? { unclear } : {}
+  };
+}
+async function userAside(udid) {
+  const folder = join9(runFolder(udid), "shots"), names = (await readdir6(folder).catch(() => [])).sort();
+  const shots = await Promise.all(names.map((name) => readFile5(join9(folder, name), "utf8")));
+  await Promise.all(names.map((name) => rm8(join9(folder, name), { force: true })));
+  return {
+    ...shots.length ? { userShots: { said: "The user took these screenshots in the editor: screens they want. Look at them and use them as your own.", shots } } : {},
+    ...isPaused(udid) ? { recording: "The user has paused it in the editor. Go on, and leave what is done meanwhile out of a take where the flow runs without it." } : {}
+  };
+}
+var isPaused = (udid) => existsSync3(join9(runFolder(udid), "paused"));
+function mayRecord(udid) {
+  if (isPaused(udid)) throw new Error("recording-paused: the user has paused the recording in the editor. Nothing is wrong, and nothing was done. Do what needs no take meanwhile, or ask them to resume it there.");
+}
+async function withApp(udid, act, instead) {
+  const folder = runFolder(udid);
+  if (!existsSync3(folder)) return act();
+  const mark = join9(folder, "acting", String(process.pid)), until = Date.now() + WAIT_MS;
+  await mkdir8(join9(folder, "acting"), { recursive: true });
   try {
-    const reply = await new Runner(udid, state).call("/health", {}, 2);
-    return reply.protocol === PROTOCOL;
-  } catch {
-    return false;
-  }
-}
-async function connectRunner(udid, log = () => void 0) {
-  const existing = await readState(udid);
-  if (existing && existing.source === await sourceHash() && await healthy(udid, existing)) return new Runner(udid, existing);
-  if (existing) await stopRunner(udid);
-  const device = (await listDevices()).find((item) => item.udid === udid);
-  if (!device) throw new RunnerError(`device-not-found:${udid}`);
-  if (device.state !== "Booted") {
-    log(`Booting ${device.name}…`);
-    await bootDevice(udid);
-  }
-  log("Preparing the app runner (built once per Xcode version)…");
-  const build = await buildRunner();
-  if (build.built) log(`Built the app runner in ${build.seconds}s.`);
-  const state = { port: await freePort(), token: randomBytes(24).toString("hex"), pid: 0, build: build.key, source: await sourceHash() };
-  await mkdir4(join5(cache, "devices"), { recursive: true });
-  const logFile = join5(cache, "devices", `${udid}.log`), out = openSync(logFile, "w");
-  const child2 = spawn("xcodebuild", [
-    "test-without-building",
-    "-xctestrun",
-    build.xctestrun,
-    "-destination",
-    `platform=iOS Simulator,id=${udid}`,
-    "-only-testing:RunnerUITests/RunnerTests/testServe"
-  ], {
-    detached: true,
-    stdio: ["ignore", out, out],
-    // xcodebuild hands TEST_RUNNER_-prefixed variables to the test, without the prefix.
-    env: { ...process.env, TEST_RUNNER_CRESCREENDO_RUNNER_PORT: String(state.port), TEST_RUNNER_CRESCREENDO_RUNNER_TOKEN: state.token }
-  });
-  child2.unref();
-  closeSync(out);
-  state.pid = child2.pid ?? 0;
-  await writeFile2(statePath(udid), JSON.stringify(state), { mode: 384 });
-  const started = Date.now();
-  while (Date.now() - started < 3e5) {
-    if (await healthy(udid, state)) return new Runner(udid, state);
-    if (!alive(state.pid)) {
-      const text = await readFile2(logFile, "utf8").catch(() => "");
-      await rm4(statePath(udid), { force: true });
-      throw new RunnerError(`runner-start-failed (log: ${logFile})
-${text.split("\n").filter((line) => /error|fail/i.test(line)).slice(0, 8).join("\n") || text.slice(-1500)}`);
+    for (let waiting = false; ; waiting = true) {
+      await writeFile6(mark, "");
+      if (!await isUsers(udid)) break;
+      await rm8(mark, { force: true });
+      if (Date.now() > until) throw new Error("user-has-the-app: the user took the app over in the editor and is still using it. Nothing is wrong, and nothing was done. Run the same command again to go on waiting. What needs no app can be done meanwhile.");
+      if (!waiting) console.error("The user has taken the app over in the editor. Waiting until they hand it back…");
+      await sleep4(250);
     }
-    await sleep(250);
+    const user = await userTurns(udid);
+    const done = user ? await instead(user) : await act();
+    return { ...await userAside(udid), ...done };
+  } finally {
+    await rm8(mark, { force: true });
   }
-  await stopRunner(udid);
-  throw new RunnerError(`runner-start-timeout (log: ${logFile})`);
 }
-async function stopRunner(udid) {
-  const state = await readState(udid);
-  if (!state) return { stopped: false };
-  await new Runner(udid, state).call("/quit", {}, 2).catch(() => void 0);
-  for (let i2 = 0; i2 < 50 && state.pid && alive(state.pid); i2++) await sleep(100);
-  if (state.pid && alive(state.pid)) process.kill(state.pid, "SIGTERM");
-  await rm4(statePath(udid), { force: true });
-  return { stopped: true };
-}
-
-// packages/cli/src/recording.ts
-import { spawn as spawn2 } from "node:child_process";
-import { closeSync as closeSync2, openSync as openSync2 } from "node:fs";
-import { mkdir as mkdir5, readFile as readFile3, readdir as readdir4, rm as rm6, stat as stat2, writeFile as writeFile4 } from "node:fs/promises";
-import { join as join7, resolve as resolve4 } from "node:path";
 
 // packages/cli/src/upload-copy.ts
-import { execFile as execFile4 } from "node:child_process";
-import { copyFile as copyFile2, link as link2, mkdtemp as mkdtemp3, rm as rm5, stat, writeFile as writeFile3 } from "node:fs/promises";
+import { execFile as execFile6 } from "node:child_process";
+import { copyFile as copyFile2, link as link2, mkdtemp as mkdtemp3, rm as rm9, stat as stat2, writeFile as writeFile7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
-import { join as join6 } from "node:path";
-import { promisify as promisify4 } from "node:util";
-var run4 = promisify4(execFile4);
+import { join as join10 } from "node:path";
+import { promisify as promisify6 } from "node:util";
+var run6 = promisify6(execFile6);
 var UPLOAD_BITS_PER_PIXEL_SECOND = 6e6 / (1206 * 2622);
 var ENCODER = String.raw`
 import AVFoundation
@@ -23817,58 +24909,57 @@ Task {
 }
 done.wait()
 `;
-async function sameFile(source2, target2) {
-  await rm5(target2, { force: true });
-  await link2(source2, target2).catch(() => copyFile2(source2, target2));
+async function sameFile(source3, target2) {
+  await rm9(target2, { force: true });
+  await link2(source3, target2).catch(() => copyFile2(source3, target2));
 }
 async function writeUploadCopy(recording, copy) {
-  const workspace = await mkdtemp3(join6(tmpdir2(), "crescreendo-upload-copy-"));
+  const workspace = await mkdtemp3(join10(tmpdir2(), "crescreendo-upload-copy-"));
   try {
-    const script = join6(workspace, "encode.swift");
-    await writeFile3(script, ENCODER);
-    const { stdout } = await run4(
+    const script2 = join10(workspace, "encode.swift");
+    await writeFile7(script2, ENCODER);
+    const { stdout } = await run6(
       "xcrun",
-      ["swift", script, recording, copy, String(UPLOAD_BITS_PER_PIXEL_SECOND)],
+      ["swift", script2, recording, copy, String(UPLOAD_BITS_PER_PIXEL_SECOND)],
       { maxBuffer: 1024 * 1024, timeout: 30 * 60 * 1e3 }
     );
     const facts = JSON.parse(stdout);
-    const original = (await stat(recording)).size;
+    const original = (await stat2(recording)).size;
     let encoded = facts.encoded;
-    if (!encoded || (await stat(copy)).size >= original) {
+    if (!encoded || (await stat2(copy)).size >= original) {
       encoded = false;
       await sameFile(recording, copy);
     }
-    const bytes = (await stat(copy)).size;
+    const bytes = (await stat2(copy)).size;
     return { path: copy, bytes, encoded, bitrate: facts.limit, fits: bytes <= FILE_LIMIT };
   } finally {
-    await rm5(workspace, { recursive: true, force: true });
+    await rm9(workspace, { recursive: true, force: true });
   }
 }
 
 // packages/cli/src/recording.ts
-var sleep2 = (ms) => new Promise((done) => setTimeout(done, ms));
-var pointer = (udid) => join7(localCache, "recordings", `${udid}.json`);
+var sleep5 = (ms) => new Promise((done) => setTimeout(done, ms));
+var shownTake = (udid) => join11(runFolder(udid), "record");
+var pointer = (udid) => join11(localCache, "recordings", `${udid}.json`);
 async function startRecording(options) {
   const device = await resolveDevice(options.device);
+  mayRecord(device.udid);
   const take = resolve4(options.take);
-  if ((await readdir4(take).catch(() => [])).length) throw new Error("take-directory-not-empty: choose a new directory");
+  if ((await readdir7(take).catch(() => [])).length) throw new Error("take-directory-not-empty: choose a new directory");
   if (await activeTake(device.udid)) throw new Error(`already-recording: ${device.name} is recording; stop that take first`);
-  await mkdir5(take, { recursive: true });
+  await mkdir9(take, { recursive: true });
   await cleanStatusBar(device.udid);
-  const log = join7(take, "record.log"), out = openSync2(log, "w");
-  const child2 = spawn2(
-    "xcrun",
-    ["simctl", "io", device.udid, "recordVideo", "--codec", "h264", "--force", join7(take, "recording.mp4")],
-    { detached: true, stdio: ["ignore", out, out] }
-  );
-  child2.unref();
-  closeSync2(out);
-  for (let i2 = 0; i2 < 150; i2++) {
-    const text = await readFile3(log, "utf8").catch(() => "");
-    if (/Recording started/i.test(text)) {
-      const startedAt = Date.now();
-      await writeFile4(join7(take, "take.json"), JSON.stringify({ device: device.udid, pid: child2.pid ?? 0, startedAt }));
-      const run8 = {
+  const log = join11(take, "record.log"), file2 = join11(take, "recording.mp4"), shown = await currentRun(device.udid);
+  const onDevice = isAndroid(device.udid) ? await recorder(device.udid) : null;
+  const child2 = shown ? null : onDevice ? recorder2(onDevice.command, onDevice.args, log) : recorder2("xcrun", ["simctl", "io", device.udid, "recordVideo", "--codec", "h264", "--force", file2], log);
+  if (shown) await writeFile8(shownTake(device.udid), file2);
+  for (const until = Date.now() + 15e3; Date.now() < until; ) {
+    const text = await readFile6(log, "utf8").catch(() => "");
+    const started = onDevice ? recorderBegan(text) && [] : /Recording started(?: (\d+))?/i.exec(text);
+    if (started) {
+      const startedAt = Number(started[1] ?? Date.now());
+      await writeFile8(join11(take, "take.json"), JSON.stringify({ device: device.udid, pid: shown?.pid ?? child2?.pid ?? 0, startedAt, ...shown ? { shown: true } : {} }));
+      const run10 = {
         format: APP_RUN_FORMAT,
         device: { name: device.name, os: device.osVersion },
         startedAt: new Date(startedAt).toISOString(),
@@ -23877,68 +24968,87 @@ async function startRecording(options) {
         ...options.orientation ? { orientation: options.orientation } : {},
         ...options.flow ? { flow: options.flow } : {}
       };
-      await writeFile4(join7(take, "run.json"), JSON.stringify(run8, null, 2) + "\n");
-      await mkdir5(join7(localCache, "recordings"), { recursive: true });
-      await writeFile4(pointer(device.udid), JSON.stringify({ take }));
-      return { recording: true, take, device: device.name };
+      await writeFile8(join11(take, "run.json"), JSON.stringify(run10, null, 2) + "\n");
+      await mkdir9(join11(localCache, "recordings"), { recursive: true });
+      await writeFile8(pointer(device.udid), JSON.stringify({ take }));
+      return { recording: true, take, device: device.name, ...onDevice && !onDevice.endless ? { limit: "this version of Android ends a recording after 3 minutes" } : {} };
     }
-    if (child2.exitCode !== null || /error/i.test(text)) throw new Error(`recording-failed: ${text.trim().slice(0, 300)}`);
-    await sleep2(100);
+    if (child2 && child2.exitCode !== null || !onDevice && /error/i.test(text)) throw new Error(`recording-failed: ${text.trim().slice(0, 300)}`);
+    await sleep5(onDevice ? 20 : 100);
   }
+  await rm10(shownTake(device.udid), { force: true });
   throw new Error("recording-did-not-start");
+}
+function recorder2(command, args, log) {
+  const out = openSync2(log, "w");
+  const child2 = spawn4(command, args, { detached: true, stdio: ["ignore", out, out] });
+  child2.unref();
+  closeSync2(out);
+  return child2;
 }
 async function activeTake(udid) {
   try {
-    const { take } = JSON.parse(await readFile3(pointer(udid), "utf8"));
-    const { pid } = JSON.parse(await readFile3(join7(take, "take.json"), "utf8"));
+    const { take } = JSON.parse(await readFile6(pointer(udid), "utf8"));
+    const { pid } = JSON.parse(await readFile6(join11(take, "take.json"), "utf8"));
     process.kill(pid, 0);
     return take;
   } catch {
-    await rm6(pointer(udid), { force: true });
+    await rm10(pointer(udid), { force: true });
     return null;
   }
 }
 async function takeClock(take) {
-  const { startedAt } = JSON.parse(await readFile3(join7(take, "take.json"), "utf8"));
+  const { startedAt } = JSON.parse(await readFile6(join11(take, "take.json"), "utf8"));
   return () => Math.round(Date.now() - startedAt) / 1e3;
 }
 async function appendRunStep(take, step, about = {}) {
-  const path2 = join7(take, "run.json");
-  const run8 = JSON.parse(await readFile3(path2, "utf8"));
-  if (about.orientation && !run8.orientation) run8.orientation = about.orientation;
-  if (about.language && !run8.language) run8.language = about.language;
-  if (about.flow && !run8.flow) run8.flow = about.flow;
-  run8.steps.push(step);
-  await writeFile4(path2, JSON.stringify(run8, null, 2) + "\n");
+  const path2 = join11(take, "run.json");
+  const run10 = JSON.parse(await readFile6(path2, "utf8"));
+  if (about.orientation && !run10.orientation) run10.orientation = about.orientation;
+  if (about.language && !run10.language) run10.language = about.language;
+  if (about.flow && !run10.flow) run10.flow = about.flow;
+  run10.steps.push(step);
+  await writeFile8(path2, JSON.stringify(run10, null, 2) + "\n");
 }
 async function stopRecording(options) {
   const take = resolve4(options.take);
-  const { device, pid, startedAt } = JSON.parse(await readFile3(join7(take, "take.json"), "utf8"));
-  await cleanStatusBar(device, "9:42").catch(() => void 0);
-  await sleep2(500);
+  const { device, pid, startedAt, shown } = JSON.parse(await readFile6(join11(take, "take.json"), "utf8"));
+  await cleanStatusBar(device, { later: true }).catch(() => void 0);
+  await sleep5(500);
   const at = Math.round(Date.now() - startedAt) / 1e3;
-  try {
+  const recording = join11(take, "recording.mp4");
+  if (shown) await rm10(shownTake(device), { force: true });
+  else if (isAndroid(device)) await endRecorder(device, await readFile6(join11(take, "record.log"), "utf8"));
+  else try {
     process.kill(pid, "SIGINT");
   } catch {
   }
   for (let i2 = 0; i2 < 100; i2++) {
+    if (shown && /completed/.test(await readFile6(join11(take, "record.log"), "utf8").catch(() => ""))) break;
     try {
       process.kill(pid, 0);
     } catch {
       break;
     }
-    await sleep2(100);
+    await sleep5(100);
   }
+  if (isAndroid(device)) await fetchRecording(device, recording);
   await cleanStatusBar(device).catch(() => void 0);
-  await rm6(pointer(device), { force: true });
-  const runPath = join7(take, "run.json");
-  const run8 = JSON.parse(await readFile3(runPath, "utf8"));
-  run8.stopped = { at, ...options.reason ? { reason: options.reason } : {} };
-  await writeFile4(runPath, JSON.stringify(run8, null, 2) + "\n");
-  const recording = join7(take, "recording.mp4");
-  const { size } = await stat2(recording);
-  await rm6(join7(take, "record.log"), { force: true });
-  return { recording, bytes: size, seconds: at, steps: run8.steps.length, ...await uploadOf(recording, join7(take, "upload.mp4")) };
+  await rm10(pointer(device), { force: true });
+  const runPath = join11(take, "run.json");
+  const run10 = JSON.parse(await readFile6(runPath, "utf8"));
+  run10.stopped = { at, ...options.reason ? { reason: options.reason } : {} };
+  await writeFile8(runPath, JSON.stringify(run10, null, 2) + "\n");
+  const { size } = await stat3(recording), pauses = shown ? await pausesSince(device, startedAt) : [];
+  await rm10(join11(take, "record.log"), { force: true });
+  return {
+    recording,
+    bytes: size,
+    seconds: at,
+    steps: run10.steps.length,
+    ...pauses.length ? { paused: `The user had the recording paused at ${pauses.map(([from, to]) => `${from}–${to ?? at} s`).join(", ")}: the picture stands still there.` } : {},
+    ...await uploadOf(recording, join11(take, "upload.mp4"))
+  };
 }
 async function uploadOf(recording, path2) {
   try {
@@ -23955,14 +25065,14 @@ async function uploadOf(recording, path2) {
 }
 
 // packages/cli/src/app-strings.ts
-import { execFile as execFile5 } from "node:child_process";
-import { readdir as readdir5 } from "node:fs/promises";
-import { join as join8 } from "node:path";
-import { promisify as promisify5 } from "node:util";
-var run5 = promisify5(execFile5);
+import { execFile as execFile7 } from "node:child_process";
+import { readdir as readdir8 } from "node:fs/promises";
+import { join as join12 } from "node:path";
+import { promisify as promisify7 } from "node:util";
+var run7 = promisify7(execFile7);
 async function readStrings(file2) {
   try {
-    const { stdout } = await run5("plutil", ["-convert", "json", "-o", "-", file2], { maxBuffer: 64 << 20 });
+    const { stdout } = await run7("plutil", ["-convert", "json", "-o", "-", file2], { maxBuffer: 64 << 20 });
     return JSON.parse(stdout);
   } catch {
     return {};
@@ -23978,63 +25088,77 @@ function folderFor(folders, language) {
   return void 0;
 }
 async function stringRoots(bundle) {
-  const inside = async (directory, suffix) => (await readdir5(directory).catch(() => [])).filter((name) => name.endsWith(suffix)).map((name) => join8(directory, name));
-  const frameworks = await inside(join8(bundle, "Frameworks"), ".framework");
+  const inside = async (directory2, suffix) => (await readdir8(directory2).catch(() => [])).filter((name) => name.endsWith(suffix)).map((name) => join12(directory2, name));
+  const frameworks = await inside(join12(bundle, "Frameworks"), ".framework");
   const nested = await Promise.all([bundle, ...frameworks].map((root) => inside(root, ".bundle")));
   return [bundle, ...frameworks, ...nested.flat()];
 }
-var lprojFolders = async (root) => (await readdir5(root).catch(() => [])).filter((name) => name.endsWith(".lproj"));
-async function tables(directory) {
+var lprojFolders = async (root) => (await readdir8(root).catch(() => [])).filter((name) => name.endsWith(".lproj"));
+async function tables(directory2) {
   const out = /* @__PURE__ */ new Map();
-  for (const file2 of await readdir5(directory).catch(() => [])) {
-    if (file2.endsWith(".strings")) out.set(file2, await readStrings(join8(directory, file2)));
+  for (const file2 of await readdir8(directory2).catch(() => [])) {
+    if (file2.endsWith(".strings")) out.set(file2, await readStrings(join12(directory2, file2)));
   }
   return out;
 }
 async function appTranslator(udid, bundleId, from, to) {
   const identity = (text) => [text];
   if (from === to) return { translate: identity, pairs: 0 };
+  if (isAndroid(udid)) return translatorOf((await (await connectRunner2(udid)).call("/strings", { bundleId, from, to })).pairs);
   const bundle = await appContainer(udid, bundleId, "app");
   return bundle ? bundleTranslator(bundle, from, to) : { translate: identity, pairs: 0 };
+}
+function translatorOf(pairs) {
+  const map2 = /* @__PURE__ */ new Map();
+  for (const [text, other] of pairs) map2.set(text, (map2.get(text) ?? /* @__PURE__ */ new Set()).add(other));
+  return { translate: (text) => [text, ...map2.get(text) ?? []], pairs: map2.size };
 }
 async function bundleTranslator(bundle, from, to) {
   const identity = (text) => [text];
   if (from === to) return { translate: identity, pairs: 0 };
-  const development = await run5("plutil", ["-extract", "CFBundleDevelopmentRegion", "raw", join8(bundle, "Info.plist")]).then((result) => result.stdout.trim(), () => "en");
+  const development = await run7("plutil", ["-extract", "CFBundleDevelopmentRegion", "raw", join12(bundle, "Info.plist")]).then((result) => result.stdout.trim(), () => "en");
   const fromIsDevelopment = from.split("-")[0] === development.split(/[-_]/)[0];
-  const map2 = /* @__PURE__ */ new Map();
+  const pairs = [];
   for (const root of await stringRoots(bundle)) {
     const folders = await lprojFolders(root);
-    const source2 = folderFor(folders, from), target2 = folderFor(folders, to);
-    if (!target2 || source2 === target2) continue;
-    const fromTables = source2 ? await tables(join8(root, source2)) : /* @__PURE__ */ new Map();
-    for (const [file2, translated] of await tables(join8(root, target2))) {
+    const source3 = folderFor(folders, from), target2 = folderFor(folders, to);
+    if (!target2 || source3 === target2) continue;
+    const fromTables = source3 ? await tables(join12(root, source3)) : /* @__PURE__ */ new Map();
+    for (const [file2, translated] of await tables(join12(root, target2))) {
       const strings = fromTables.get(file2) ?? {};
       for (const [key, other] of Object.entries(translated)) {
         const value = typeof strings[key] === "string" ? strings[key] : fromIsDevelopment ? key : void 0;
         if (value === void 0 || typeof other !== "string" || value === other) continue;
-        if (!map2.has(value)) map2.set(value, /* @__PURE__ */ new Set());
-        map2.get(value).add(other);
+        pairs.push([value, other]);
       }
     }
   }
-  if (!map2.size) return { translate: identity, pairs: 0 };
-  return { translate: (text) => [text, ...map2.get(text) ?? []], pairs: map2.size };
+  return translatorOf(pairs);
 }
 var languageId = (folder) => folder.replace(/\.lproj$/, "").replace("_", "-");
 async function appLanguages(udid, bundleId) {
+  if (isAndroid(udid)) return androidLanguages(await (await connectRunner2(udid)).call("/about", { bundleId }));
   const bundle = await appContainer(udid, bundleId, "app");
   return bundle ? bundleLanguages(bundle) : null;
 }
+function androidLanguages({ texts, languages, named: named2 }) {
+  if (named2) return { development: null, languages: named2.map((language) => ({ language, strings: languages[language] ?? null })).sort((a, b) => a.language.localeCompare(b.language)) };
+  const counted = Object.entries(languages).filter(([, strings]) => strings).map(([language, strings]) => ({ language, strings }));
+  return {
+    development: null,
+    languages: counted.sort((a, b) => b.strings - a.strings || a.language.localeCompare(b.language)),
+    ...counted.length ? { note: `Of the app's ${texts} texts, how many each language has, those of its libraries among them: a library brings its own languages, so one the app is translated into has more than the rest, and a folder under res/values-* in the source` } : {}
+  };
+}
 async function bundleLanguages(bundle) {
-  const info = join8(bundle, "Info.plist");
-  const development = await run5("plutil", ["-extract", "CFBundleDevelopmentRegion", "raw", info]).then((result) => languageId(result.stdout.trim()), () => "en");
-  const declared = await run5("plutil", ["-extract", "CFBundleLocalizations", "json", "-o", "-", info]).then((result) => JSON.parse(result.stdout), () => []);
+  const info = join12(bundle, "Info.plist");
+  const development = await run7("plutil", ["-extract", "CFBundleDevelopmentRegion", "raw", info]).then((result) => languageId(result.stdout.trim()), () => "en");
+  const declared = await run7("plutil", ["-extract", "CFBundleLocalizations", "json", "-o", "-", info]).then((result) => JSON.parse(result.stdout), () => []);
   const found = /* @__PURE__ */ new Map();
   for (const root of await stringRoots(bundle)) {
     for (const folder of (await lprojFolders(root)).filter((name) => name !== "Base.lproj")) {
       let strings = found.get(languageId(folder)) ?? 0;
-      for (const table of (await tables(join8(root, folder))).values()) strings += Object.keys(table).length;
+      for (const table of (await tables(join12(root, folder))).values()) strings += Object.keys(table).length;
       found.set(languageId(folder), strings);
     }
   }
@@ -24052,7 +25176,7 @@ function coveringElement(elements, app) {
   const screen = app.width * app.height;
   let best = null;
   for (const { element, index } of visibleElements(elements)) {
-    if (parents.has(index) || CONTENT.has(element.type) || !(element.label || element.id || element.value)) continue;
+    if (parents.has(index) || CONTENT.has(element.type) || !(element.label || element.value)) continue;
     const [x2, y, w, h] = element.frame;
     const width = Math.max(0, Math.min(x2 + w, app.width) - Math.max(x2, 0)), height = Math.max(0, Math.min(y + h, app.height) - Math.max(y, 0));
     const share3 = screen > 0 ? width * height / screen : 0;
@@ -24060,7 +25184,12 @@ function coveringElement(elements, app) {
   }
   return best;
 }
+var systemQuestion = (look) => look.system ? look.elements[0]?.label ?? "a question" : null;
 function listNotice(look) {
+  const question = systemQuestion(look);
+  if (question) {
+    return `The system is asking over the app: ${JSON.stringify(question)}. The app takes no touches until it is answered. Answer with \`sim tap --label "<button>"\`; the device remembers the answer, so the flow keeps no step for it`;
+  }
   if (look.tree === "unavailable") {
     return `the app refused its element list (${look.treeError ?? "refused"}): look at the screenshot and tap with --point x,y; replays find these steps by their kept picture`;
   }
@@ -24070,8 +25199,8 @@ function listNotice(look) {
   const covering = coveringElement(look.elements, { width: look.frame[2], height: look.frame[3] });
   if (!covering) return void 0;
   const { element } = covering;
-  const named = [element.type, element.id ? `#${element.id}` : "", element.label ? JSON.stringify(element.label.slice(0, 80)) : "", `[${element.frame.join(", ")}]`].filter(Boolean).join(" ");
-  return `${Math.round(covering.share * 100)}% of the screen is one element (${named}) with nothing inside it listed: buttons and fields in it cannot be found by --label or --id, and XCTest cannot type into a field in it. Look at the screenshot and tap with --point x,y. In a React Native app this is a parent that groups its children for accessibility (a Touchable or Pressable around the screen, or accessible={true}); with the user's permission, accessible={false} on it lists what is inside, and testID on the controls gives them identifiers that stay the same in every language`;
+  const named2 = [element.type, element.id ? `#${element.id}` : "", element.label ? JSON.stringify(element.label.slice(0, 80)) : "", `[${element.frame.join(", ")}]`].filter(Boolean).join(" ");
+  return `${Math.round(covering.share * 100)}% of the screen is one element (${named2}) with nothing inside it listed: buttons and fields in it cannot be found by --label or --id, and text cannot be typed into a field in it. Look at the screenshot and tap with --point x,y. In a React Native app this is a parent that groups its children for accessibility (a Touchable or Pressable around the screen, or accessible={true}); with the user's permission, accessible={false} on it lists what is inside, and testID on the controls gives them identifiers that stay the same in every language`;
 }
 function typingOutcome(typing, text) {
   if (!typing || typing.into === "nothing") {
@@ -24079,14 +25208,14 @@ function typingOutcome(typing, text) {
   }
   if (typing.into === "keyboard") {
     if (typing.failed) {
-      return { ok: false, reason: "not-typed", message: `a keyboard is up, but the field it types into is not in the element list (an element over it hides its parts), and XCTest types only into a field it can see (it said: ${typing.failed}). The app has to list the field: in React Native, accessible={false} on the grouping parent and a testID on the field, with the user's permission` };
+      return { ok: false, reason: "not-typed", message: `a keyboard is up, but the field it types into is not in the element list (an element over it hides its parts), and text goes only into a field that is (${typing.failed}). The app has to list the field: in React Native, accessible={false} on the grouping parent and a testID on the field, with the user's permission` };
     }
     if (!typing.screenChanged) return { ok: false, reason: "not-typed", message: "nothing outside the keyboard changed: the text did not show up in the app" };
     return { ok: true, note: "the field with keyboard focus is not in the element list, so whether the text went in was judged by the screen alone: look at the screenshot" };
   }
   const { field: field2, before, after } = typing;
   const name = [field2.type, field2.id ? `#${field2.id}` : "", field2.label ? JSON.stringify(field2.label) : ""].filter(Boolean).join(" ");
-  if (typing.failed) return { ok: false, reason: "not-typed", message: `XCTest could not type into ${name}: ${typing.failed}` };
+  if (typing.failed) return { ok: false, reason: "not-typed", message: `the text could not be typed into ${name}: ${typing.failed}` };
   if (after === null) return { ok: true, note: `keyboard focus left ${name}, so its value was not compared: look at the screenshot` };
   if (after !== before) return { ok: true, value: after };
   if (/[\r\n]$/.test(text)) return { ok: true, value: after, note: `${name} reads as before; the return may have sent the text and emptied it: look at the screenshot` };
@@ -24094,17 +25223,17 @@ function typingOutcome(typing, text) {
 }
 
 // packages/cli/src/app-sim.ts
-var run6 = promisify6(execFile6);
-var sleep3 = (ms) => new Promise((done) => setTimeout(done, ms));
+var run8 = promisify8(execFile8);
+var sleep6 = (ms) => new Promise((done) => setTimeout(done, ms));
 var REACTION_SECONDS = 1;
 var APP_WAIT_SECONDS = 10;
 async function readFlow(path2) {
-  return parseAppFlow(JSON.parse(await readFile4(path2, "utf8")));
+  return parseAppFlow(JSON.parse(await readFile7(path2, "utf8")));
 }
 async function writeFlow(path2, flow) {
   const checked = parseAppFlow(flow);
-  await mkdir6(dirname5(path2), { recursive: true });
-  await writeFile5(path2, flowFileText(checked));
+  await mkdir10(dirname5(path2), { recursive: true });
+  await writeFile9(path2, flowFileText(checked));
 }
 var appFrame = (look) => ({ width: look.frame[2], height: look.frame[3] });
 var noticeOf = (look) => {
@@ -24123,61 +25252,72 @@ function readableElements(elements) {
     `[${element.frame.join(", ")}]`
   ].filter(Boolean).join(" "));
 }
-async function placeSetup(udid, bundleId, directory) {
+async function placeSetup(udid, bundleId, directory2) {
+  const entries = await readdir9(directory2).catch(() => {
+    throw new Error(`setup-missing: ${directory2} (the flow's setup.directory, beside the flow file): make it again from the flow's setup.notes`);
+  });
+  if (isAndroid(udid)) return putData(udid, bundleId, directory2);
   const container = await appContainer(udid, bundleId, "data");
   if (!container) throw new Error(`app-not-installed:${bundleId}`);
-  const entries = await readdir6(directory).catch(() => {
-    throw new Error(`setup-missing: ${directory} (the flow's setup.directory, beside the flow file): make it again from the flow's setup.notes`);
-  });
   await terminateApp(udid, bundleId);
   for (const entry of entries) {
     if (entry.startsWith(".")) continue;
-    await rm7(join9(container, entry), { recursive: true, force: true });
-    await cp(join9(directory, entry), join9(container, entry), { recursive: true });
+    await rm11(join13(container, entry), { recursive: true, force: true });
+    await cp(join13(directory2, entry), join13(container, entry), { recursive: true });
   }
   await reloadPreferences(udid);
 }
-var NOT_STATE = /* @__PURE__ */ new Set(["tmp", "SystemData", join9("Library", "Caches")]);
-var START_STATE_NOTES = "The app's own data when this walk began, kept by `sim launch`; every launch of this flow puts it back, so a run starts as the walk did. It stays on this Mac: elsewhere, copy this folder over from the first working folder, or make the app's data again by hand.";
-async function keepStartState(udid, bundleId, directory) {
+var NOT_STATE2 = /* @__PURE__ */ new Set(["tmp", "SystemData", join13("Library", "Caches")]);
+var START_STATE_NOTES = "The app's own data when this walk began, kept by `sim launch`; every launch of this flow puts it back, so a run starts as the walk did. It stays on this computer: elsewhere, copy this folder over from the first working folder, or make the app's data again by hand.";
+async function keepStartState(udid, bundleId, directory2) {
+  if (isAndroid(udid)) {
+    await mustBeNew(directory2);
+    await takeData(udid, bundleId, directory2);
+    return { directory: directory2, bytes: await folderBytes(directory2) };
+  }
   const container = await appContainer(udid, bundleId, "data");
   if (!container) throw new Error(`app-not-installed:${bundleId}`);
-  await mustBeNew(directory);
+  await mustBeNew(directory2);
   await terminateApp(udid, bundleId);
   await reloadPreferences(udid);
-  return copyStartState(container, directory);
+  return copyStartState(container, directory2);
 }
-async function mustBeNew(directory) {
-  if ((await readdir6(directory).catch(() => [])).length) {
-    throw new Error(`start-state-exists: ${directory} is not empty; it holds another flow's start state. Delete it, or give your own sample data with --setup`);
+async function mustBeNew(directory2) {
+  if ((await readdir9(directory2).catch(() => [])).length) {
+    throw new Error(`start-state-exists: ${directory2} is not empty; it holds another flow's start state. Delete it, or give your own sample data with --setup`);
   }
 }
-async function copyStartState(container, directory) {
-  await mustBeNew(directory);
-  await mkdir6(directory, { recursive: true });
-  await cp(container, directory, {
+async function copyStartState(container, directory2) {
+  await mustBeNew(directory2);
+  await mkdir10(directory2, { recursive: true });
+  await cp(container, directory2, {
     recursive: true,
     // The container's own bookkeeping sits in dot files at its top, which placeSetup leaves alone too.
-    filter: (source2) => {
-      const inside = relative2(container, source2);
-      return !inside || !(dirname5(inside) === "." && inside.startsWith(".")) && !NOT_STATE.has(inside);
+    filter: (source3) => {
+      const inside = relative2(container, source3);
+      return !inside || !(dirname5(inside) === "." && inside.startsWith(".")) && !NOT_STATE2.has(inside);
     }
   });
-  return { directory, bytes: await folderBytes(directory) };
+  return { directory: directory2, bytes: await folderBytes(directory2) };
 }
-async function folderBytes(directory) {
+async function folderBytes(directory2) {
   let total = 0;
-  for (const entry of await readdir6(directory, { withFileTypes: true })) {
-    const path2 = join9(directory, entry.name);
-    total += entry.isDirectory() ? await folderBytes(path2) : entry.isFile() ? (await stat3(path2)).size : 0;
+  for (const entry of await readdir9(directory2, { withFileTypes: true })) {
+    const path2 = join13(directory2, entry.name);
+    total += entry.isDirectory() ? await folderBytes(path2) : entry.isFile() ? (await stat4(path2)).size : 0;
   }
   return total;
 }
-async function appName(udid, bundleId) {
+async function appName(runner, bundleId) {
+  const { udid } = runner;
+  if (isAndroid(udid)) {
+    if (!(await packagesOf(udid, bundleId)).length) throw new Error(`app-not-installed:${bundleId}: build it and run \`adb install <App.apk>\``);
+    return (await runner.call("/about", { bundleId })).name.slice(0, 200) || void 0;
+  }
   const bundle = await appContainer(udid, bundleId, "app");
   if (!bundle) throw new Error(`app-not-installed:${bundleId}: build it for the Simulator and run \`xcrun simctl install ${udid} <App.app>\``);
   for (const key of ["CFBundleDisplayName", "CFBundleName"]) {
-    const name = await run6("plutil", ["-extract", key, "raw", join9(bundle, "Info.plist")]).then((result) => result.stdout.trim(), () => "");
+    const name = await run8("plutil", ["-extract", key, "raw", join13(bundle, "Info.plist")]).then((result) => result.stdout.trim(), () => "");
     if (name) return name.slice(0, 200);
   }
   return void 0;
@@ -24190,7 +25330,12 @@ async function shownOrientation(runner) {
     throw new Error(`app-upside-down: the app is shown ${shown}; turn the Simulator upright (Device > Rotate) and launch again`);
   }
   if (orientation !== shown) await runner.call("/orientation", { set: shown });
+  tellLive(runner.udid, { type: "side", side: shown });
   return shown;
+}
+var takeSide = (device, orientation) => device.platform === "android" ? void 0 : orientation;
+function sameSystem(device, flow) {
+  if (device.platform !== flow.app.platform) throw new Error(`flow-system-mismatch: the flow was walked on ${flow.app.platform === "ios" ? "iOS" : "Android"}, and ${device.name} runs ${device.platform === "ios" ? "iOS" : "Android"}; pass --device, or walk the app there into a flow of its own`);
 }
 async function launchApp(runner, flow, flowDirectory) {
   const { udid } = runner;
@@ -24198,16 +25343,18 @@ async function launchApp(runner, flow, flowDirectory) {
   await grantPermissions(udid, flow.app.bundleId, flow.permissions);
   if (flow.setup?.directory) await placeSetup(udid, flow.app.bundleId, resolve5(flowDirectory, flow.setup.directory));
   await cleanStatusBar(udid);
+  if (flow.app.name) tellLive(udid, { type: "app", name: flow.app.name });
+  if (isAndroid(udid)) await setLanguage(udid, flow.app.bundleId, flow.language, flow.locale);
   return runner.call("/app", {
     bundleId: flow.app.bundleId,
     launch: true,
-    arguments: [...languageArguments(flow.language, flow.locale), ...flow.launchArguments]
+    arguments: [...isAndroid(udid) ? [] : languageArguments(flow.language, flow.locale), ...flow.launchArguments]
   });
 }
 async function shotPath(flowPath, take, id) {
-  const directory = take ? join9(take, "shots") : join9(dirname5(flowPath), "shots");
-  await mkdir6(directory, { recursive: true });
-  return join9(directory, `${id}.png`);
+  const directory2 = take ? join13(take, "shots") : join13(dirname5(flowPath), "shots");
+  await mkdir10(directory2, { recursive: true });
+  return join13(directory2, `${id}.png`);
 }
 async function keepStep(device, runner, flowPath, step, options, timing) {
   const flow = await readFlow(flowPath);
@@ -24215,12 +25362,16 @@ async function keepStep(device, runner, flowPath, step, options, timing) {
   const full = { ...step, id, rest: options.rest ?? 2, ...options.show ? { show: true } : {}, ...options.note ? { note: options.note } : {} };
   flow.steps.push(full);
   await writeFlow(flowPath, flow);
+  await noteWalk(device.udid, { flow: flowPath });
+  const live = liveStep(flowPath, id);
+  tellLive(device.udid, { type: "step", id: live, do: full.do, at: Math.round(timing.receivedAt - timing.waited * 1e3), settled: timing.receivedAt });
   const take = await activeTake(device.udid);
   const shown = await shownOrientation(runner) ?? flow.orientation;
   let shot;
   if (options.show) {
     shot = await shotPath(flowPath, take, id);
     await screenshot(device.udid, shot, shown);
+    tellLive(device.udid, { type: "capture", id, path: shot, at: timing.receivedAt, step: live });
   }
   if (take) {
     const clock = await takeClock(take);
@@ -24237,29 +25388,30 @@ async function keepStep(device, runner, flowPath, step, options, timing) {
         ...shot ? { shot: relative2(take, shot) } : {},
         ...options.note ? { note: options.note } : {}
       },
-      { orientation: shown, language: flow.language, flow: relative2(take, flowPath) }
+      { orientation: takeSide(device, shown), language: flow.language, flow: relative2(take, flowPath) }
     );
   }
-  return { id, shot };
+  return { step: id, ...shot ? { shot } : {}, unnamedSince: unnamedSince(flow) };
 }
 async function lookNow(runner) {
   return runner.call("/look");
 }
 async function seeNow(device, runner, path2) {
   const look = await lookNow(runner);
-  const shot = resolve5(path2 ?? join9(localCache, "looks", `${device.udid}.png`));
-  await mkdir6(dirname5(shot), { recursive: true });
+  const shot = resolve5(path2 ?? join13(localCache, "looks", `${device.udid}.png`));
+  await mkdir10(dirname5(shot), { recursive: true });
   await screenshot(device.udid, shot, await shownOrientation(runner) ?? "portrait");
   return { look, shot, said: { screenshot: shot, ...noticeOf(look), elements: readableElements(look.elements) } };
 }
 async function session(options) {
   const device = await resolveDevice(options.device);
-  const runner = await connectRunner(device.udid, (message) => console.error(message));
   const flowPath = options.flow ? resolve5(options.flow) : void 0;
   const flow = flowPath ? await readFlow(flowPath).catch((error62) => {
     if (error62.code === "ENOENT") return null;
     throw error62;
   }) : null;
+  if (flow) sameSystem(device, flow);
+  const runner = await connectRunner2(device.udid, (message) => console.error(message));
   const bundleId = options.app ?? flow?.app.bundleId;
   if (options.app && flow && flow.app.bundleId !== options.app) throw new Error(`flow-app-mismatch: ${flowPath} is for ${flow.app.bundleId}`);
   return { device, runner, flowPath, flow, bundleId };
@@ -24267,70 +25419,86 @@ async function session(options) {
 async function attach(runner, bundleId) {
   if (bundleId) await runner.call("/app", { bundleId });
 }
+var afterUser = (device, runner, bundleId) => async (user) => {
+  await attach(runner, bundleId);
+  return { user, ...(await seeNow(device, runner)).said };
+};
 async function simLaunch(options) {
   const { device, runner, flowPath, flow: existing, bundleId } = await session(options);
   if (!bundleId) throw new Error("app-required: pass --app <bundle id> for a new flow");
-  let flow = existing;
-  let startState;
-  if (!flow) {
-    let setupDirectory = options.setup ? relative2(dirname5(flowPath), resolve5(options.setup)) : void 0;
-    if (setupDirectory && (setupDirectory.startsWith("..") || isAbsolute(setupDirectory))) throw new Error("setup-outside-flow-folder: keep the sample data folder beside the flow file");
-    const name = await appName(device.udid, bundleId);
-    if (!setupDirectory) {
-      const folder = `${basename2(flowPath, extname(flowPath))}-start`;
-      startState = await keepStartState(device.udid, bundleId, join9(dirname5(flowPath), folder));
-      setupDirectory = folder;
+  const live = !existing && options.watched ? await watchWork(device.udid, { folder: dirname5(flowPath) }) : void 0;
+  const launch = async () => {
+    let flow = existing;
+    let startState;
+    if (!flow) {
+      let setupDirectory = options.setup ? relative2(dirname5(flowPath), resolve5(options.setup)) : void 0;
+      if (setupDirectory && (setupDirectory.startsWith("..") || isAbsolute(setupDirectory))) throw new Error("setup-outside-flow-folder: keep the sample data folder beside the flow file");
+      const name = await appName(runner, bundleId);
+      if (!setupDirectory) {
+        const folder = `${basename2(flowPath, extname(flowPath))}-start`;
+        startState = await keepStartState(device.udid, bundleId, join13(dirname5(flowPath), folder)).catch((error62) => {
+          if (error62 instanceof DataClosed) return `not kept: ${error62.message}, so a replay starts from what the app holds then`;
+          throw error62;
+        });
+        if (typeof startState !== "string") setupDirectory = folder;
+      }
+      const setupNotes = options.setupNotes ?? (options.setup || !setupDirectory ? void 0 : START_STATE_NOTES);
+      flow = {
+        format: APP_FLOW_FORMAT,
+        app: { platform: device.platform, bundleId, ...name ? { name } : {} },
+        device: { name: device.name, os: device.osVersion },
+        orientation: "portrait",
+        language: options.language ?? "en",
+        locale: options.locale ?? "en_US",
+        launchArguments: options.args ?? [],
+        permissions: options.allow ?? [],
+        ...setupDirectory || setupNotes ? { setup: { ...setupDirectory ? { directory: setupDirectory } : {}, ...setupNotes ? { notes: setupNotes } : {} } } : {},
+        steps: []
+      };
+    } else if (options.language || options.locale || options.allow || options.args || options.setup || options.setupNotes || options.orientation) {
+      throw new Error("flow-settings-fixed: language, orientation, permissions, arguments and sample data are set by the first launch; edit the flow file to change them");
+    } else {
+      await appName(runner, bundleId);
     }
-    const setupNotes = options.setupNotes ?? (options.setup ? void 0 : START_STATE_NOTES);
-    flow = {
-      format: APP_FLOW_FORMAT,
-      app: { platform: "ios", bundleId, ...name ? { name } : {} },
-      device: { name: device.name, os: device.osVersion },
-      orientation: "portrait",
-      language: options.language ?? "en",
-      locale: options.locale ?? "en_US",
-      launchArguments: options.args ?? [],
-      permissions: options.allow ?? [],
-      setup: { directory: setupDirectory, ...setupNotes ? { notes: setupNotes } : {} },
-      steps: []
+    const wanted = options.orientation ?? "portrait";
+    if (!existing && !DEVICE_ORIENTATIONS.includes(wanted)) throw new Error(`unknown-orientation:${wanted}: one of ${DEVICE_ORIENTATIONS.join(", ")}`);
+    await launchApp(runner, existing ? flow : { ...flow, orientation: wanted }, dirname5(flowPath));
+    if (!existing) {
+      flow.orientation = await shownOrientation(runner) ?? flow.orientation;
+      await writeFlow(flowPath, flow);
+    }
+    const settled = await runner.call("/settle", {});
+    if (!existing) tellLive(device.udid, { type: "walk", at: Date.now() });
+    const kept = await keepStep(
+      device,
+      runner,
+      flowPath,
+      { do: "launch", seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
+      options,
+      { receivedAt: Date.now(), waited: settled.settle, reacted: null }
+    );
+    const { said } = await seeNow(device, runner);
+    const languages = await appLanguages(device.udid, bundleId).catch(() => null);
+    return {
+      ...kept,
+      ...live ? { live } : {},
+      ...startState ? { startState } : {},
+      screen: { rest: settled.rest, settle: settled.settle },
+      ...languages ? { appLanguages: languages } : {},
+      ...said
     };
-  } else if (options.language || options.locale || options.allow || options.args || options.setup || options.setupNotes || options.orientation) {
-    throw new Error("flow-settings-fixed: language, orientation, permissions, arguments and sample data are set by the first launch; edit the flow file to change them");
-  } else {
-    await appName(device.udid, bundleId);
-  }
-  const wanted = options.orientation ?? "portrait";
-  if (!existing && !DEVICE_ORIENTATIONS.includes(wanted)) throw new Error(`unknown-orientation:${wanted}: one of ${DEVICE_ORIENTATIONS.join(", ")}`);
-  await launchApp(runner, existing ? flow : { ...flow, orientation: wanted }, dirname5(flowPath));
-  if (!existing) {
-    flow.orientation = await shownOrientation(runner) ?? flow.orientation;
-    await writeFlow(flowPath, flow);
-  }
-  const settled = await runner.call("/settle", {});
-  const kept = await keepStep(
-    device,
-    runner,
-    flowPath,
-    { do: "launch", seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
-    options,
-    { receivedAt: Date.now(), waited: settled.settle, reacted: null }
-  );
-  const { said } = await seeNow(device, runner);
-  const languages = await appLanguages(device.udid, bundleId).catch(() => null);
-  return {
-    step: kept.id,
-    ...kept.shot ? { shot: kept.shot } : {},
-    ...startState ? { startState } : {},
-    screen: { rest: settled.rest, settle: settled.settle },
-    ...languages ? { appLanguages: languages } : {},
-    ...said
   };
+  return withApp(device.udid, launch, existing ? afterUser(device, runner, bundleId) : async (user) => ({ user, ...await launch() }));
 }
 async function simLook(options) {
   const { device, runner, bundleId } = await session(options);
-  await attach(runner, bundleId);
-  const { look, shot } = await seeNow(device, runner, options.shot);
-  return { device: device.name, app: { width: look.frame[2], height: look.frame[3] }, shot, ...noticeOf(look), elements: readableElements(look.elements) };
+  const now = async () => {
+    await attach(runner, bundleId);
+    const { look, shot } = await seeNow(device, runner, options.shot);
+    if (options.shot) tellLive(device.udid, { type: "capture", id: basename2(shot, extname(shot)), path: shot, at: Date.now() });
+    return { device: device.name, app: { width: look.frame[2], height: look.frame[3] }, shot, ...noticeOf(look), elements: readableElements(look.elements) };
+  };
+  return withApp(device.udid, now, async (user) => ({ user, ...await now() }));
 }
 function onePoint(text, name, frame) {
   const parts = text?.split(",").map(Number);
@@ -24341,12 +25509,14 @@ function onePoint(text, name, frame) {
 }
 function chosenPoint(look, options) {
   if (options.point) return onePoint(options.point, "point", appFrame(look));
-  const matches = look.elements.filter((element) => options.id ? element.id === options.id : options.contains !== void 0 ? (element.label ?? "").includes(options.contains) : options.label !== void 0 && element.label === options.label);
+  const named2 = (element) => element.type === "application" ? false : options.id ? element.id === options.id : options.contains !== void 0 ? (element.label ?? "").includes(options.contains) : options.label !== void 0 && element.label === options.label;
+  const matches = outermost(look.elements, look.elements.flatMap((element, index) => named2(element) ? [index] : [])).map((index) => look.elements[index]);
   if (matches.length === 1) {
     const [x2, y, w, h] = matches[0].frame;
     return [x2 + w / 2, y + h / 2];
   }
   const what = options.id ? `id ${options.id}` : options.contains !== void 0 ? `a label containing ${options.contains}` : `label ${options.label}`;
+  if (!matches.length && systemQuestion(look)) throw new Error(`system-is-asking: ${listNotice(look)}`);
   if (!matches.length) throw new Error(`not-on-screen: no element with ${what}; run \`sim look\``);
   throw new Error(`more-than-one: ${matches.length} elements with ${what}; tap one with --point x,y
 ${matches.map((element) => `  ${element.type} [${element.frame.join(", ")}]`).join("\n")}`);
@@ -24354,29 +25524,37 @@ ${matches.map((element) => `  ${element.type} [${element.frame.join(", ")}]`).jo
 async function performAndKeep(options, build) {
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  await attach(runner, flow.app.bundleId);
-  const look = await lookNow(runner);
-  const { body, step, check: check2 } = build(runner, look);
-  const reply = await runner.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
-  const receivedAt = Date.now();
-  const facts = check2?.(reply) ?? {};
-  const made = step(reply);
-  const kept = await keepStep(
-    device,
-    runner,
-    flowPath,
-    { ...made, seen: { reacted: reply.reacted, settle: reply.settle, rest: reply.rest } },
-    options,
-    { receivedAt, waited: reply.waited + reply.acting, reacted: reply.reacted }
-  );
-  const { said } = await seeNow(device, runner);
-  return {
-    step: kept.id,
-    ...kept.shot ? { shot: kept.shot } : {},
-    screen: { changed: reply.reacted !== null, rest: reply.rest, settle: reply.settle },
-    ...facts,
-    ...said
-  };
+  return withApp(device.udid, async () => {
+    await attach(runner, flow.app.bundleId);
+    const look = await lookNow(runner);
+    const { body, step, check: check2 } = build(runner, look);
+    const question = systemQuestion(look);
+    if (question) {
+      if (body.do !== "tap") throw new Error(`system-is-asking: ${listNotice(look)}`);
+      const answer = await runner.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
+      const { said: said2 } = await seeNow(device, runner);
+      return { answered: question, screen: { changed: answer.reacted !== null, rest: answer.rest, settle: answer.settle }, ...said2 };
+    }
+    const reply = await runner.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
+    const receivedAt = Date.now();
+    const facts = check2?.(reply) ?? {};
+    const made = step(reply);
+    const kept = await keepStep(
+      device,
+      runner,
+      flowPath,
+      { ...made, seen: { reacted: reply.reacted, settle: reply.settle, rest: reply.rest } },
+      options,
+      { receivedAt, waited: reply.waited + reply.acting, reacted: reply.reacted }
+    );
+    const { said } = await seeNow(device, runner);
+    return {
+      ...kept,
+      screen: { changed: reply.reacted !== null, rest: reply.rest, settle: reply.settle },
+      ...facts,
+      ...said
+    };
+  }, afterUser(device, runner, flow.app.bundleId));
 }
 async function simTap(options) {
   return performAndKeep(options, (_runner, look) => {
@@ -24398,8 +25576,8 @@ async function simSwipe(options) {
     const frame = appFrame(look);
     const share3 = ([x2, y]) => [Math.round(Math.min(1, Math.max(0, x2 / frame.width)) * 1e4) / 1e4, Math.round(Math.min(1, Math.max(0, y / frame.height)) * 1e4) / 1e4];
     const from = share3(onePoint(options.from, "from", frame)), to = share3(onePoint(options.to, "to", frame));
-    const seconds = options.seconds ?? 0.05;
-    return { body: { do: "swipe", point: from, to, seconds }, step: () => ({ do: "swipe", from, to, seconds }) };
+    const seconds2 = options.seconds ?? 0.05;
+    return { body: { do: "swipe", point: from, to, seconds: seconds2, reaction: REACTION_SECONDS }, step: () => ({ do: "swipe", from, to, seconds: seconds2 }) };
   });
 }
 async function simType(options) {
@@ -24418,43 +25596,78 @@ async function simType(options) {
 async function simHome(options) {
   return performAndKeep(options, () => ({ body: { do: "home" }, step: () => ({ do: "home" }) }));
 }
+async function simBack(options) {
+  if (!isAndroid((await resolveDevice(options.device)).udid)) throw new Error("no-back-on-ios: tap the app's own back button, or swipe from the left edge");
+  return performAndKeep(options, () => ({ body: { do: "back" }, step: () => ({ do: "back" }) }));
+}
 async function simOpenUrl(options) {
   const url2 = options.url;
   if (!url2) throw new Error("url-required");
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  await attach(runner, flow.app.bundleId);
-  await openUrl(device.udid, url2);
-  const settled = await runner.call("/settle", {});
-  const kept = await keepStep(
-    device,
-    runner,
-    flowPath,
-    { do: "openUrl", url: url2, seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
-    options,
-    { receivedAt: Date.now(), waited: settled.settle, reacted: null }
-  );
-  const { said } = await seeNow(device, runner);
-  return { step: kept.id, ...kept.shot ? { shot: kept.shot } : {}, screen: { rest: settled.rest, settle: settled.settle }, ...said };
+  return withApp(device.udid, async () => {
+    await attach(runner, flow.app.bundleId);
+    await openUrl(device.udid, url2);
+    const settled = await runner.call("/settle", {});
+    const kept = await keepStep(
+      device,
+      runner,
+      flowPath,
+      { do: "openUrl", url: url2, seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
+      options,
+      { receivedAt: Date.now(), waited: settled.settle, reacted: null }
+    );
+    const { said } = await seeNow(device, runner);
+    return { ...kept, screen: { rest: settled.rest, settle: settled.settle }, ...said };
+  }, afterUser(device, runner, flow.app.bundleId));
 }
 async function simWait(options) {
-  const seconds = options.seconds;
-  if (!seconds || seconds <= 0) throw new Error("seconds-required");
+  const seconds2 = options.seconds;
+  if (!seconds2 || seconds2 <= 0) throw new Error("seconds-required");
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  await sleep3(seconds * 1e3);
-  const kept = await keepStep(device, runner, flowPath, { do: "wait", seconds }, { ...options, rest: options.rest ?? 0 }, { receivedAt: Date.now(), waited: 0, reacted: null });
-  return { step: kept.id, ...kept.shot ? { shot: kept.shot } : {} };
+  return withApp(device.udid, async () => {
+    await sleep6(seconds2 * 1e3);
+    const kept = await keepStep(device, runner, flowPath, { do: "wait", seconds: seconds2 }, { ...options, rest: options.rest ?? 0 }, { receivedAt: Date.now(), waited: 0, reacted: null });
+    return kept;
+  }, afterUser(device, runner, flow.app.bundleId));
+}
+async function simSection(options) {
+  const path2 = resolve5(options.flow);
+  const best = options.best?.split(",").map((id) => id.trim()).filter(Boolean) ?? [];
+  const { flow, steps } = nameSection(await readFlow(path2), { name: options.name, best, to: options.to });
+  await writeFlow(path2, flow);
+  await tellSection(path2, { name: options.name, steps, best });
+  const next = unnamedSince(flow);
+  return { section: options.name, steps, ...next ? { unnamedSince: next } : {} };
+}
+async function simStart(options) {
+  const device = await resolveDevice(options.device), began = Date.now();
+  const [live, runner] = await Promise.allSettled([
+    options.watched ? watchWork(device.udid, { name: options.name }).then((live2) => {
+      if (live2) console.error(live2);
+      return live2;
+    }) : void 0,
+    connectRunner2(device.udid, (message) => console.error(message))
+  ]);
+  if (runner.status === "rejected") throw runner.reason;
+  return {
+    device: device.name,
+    udid: device.udid,
+    runner: "ready",
+    seconds: Math.round((Date.now() - began) / 100) / 10,
+    ...live.status === "fulfilled" && live.value ? { live: live.value } : {}
+  };
 }
 async function simStop(options) {
   const device = await resolveDevice(options.device);
-  return stopRunner(device.udid);
+  return stopRunner2(device.udid);
 }
 
 // packages/cli/src/flow-run.ts
-import { mkdir as mkdir7, readFile as readFile5, writeFile as writeFile6 } from "node:fs/promises";
-import { dirname as dirname6, join as join10, relative as relative3, resolve as resolve6 } from "node:path";
-var sleep4 = (ms) => new Promise((done) => setTimeout(done, ms));
+import { mkdir as mkdir11, readFile as readFile8, writeFile as writeFile10 } from "node:fs/promises";
+import { dirname as dirname6, join as join14, relative as relative3, resolve as resolve6 } from "node:path";
+var sleep7 = (ms) => new Promise((done) => setTimeout(done, ms));
 var StepFailure = class extends Error {
   constructor(reason, details = {}) {
     super(reason);
@@ -24467,6 +25680,8 @@ var StepFailure = class extends Error {
 var share2 = (value) => Math.round(Math.min(1, Math.max(0, value)) * 1e4) / 1e4;
 async function locateOnce(runner, target2, translate) {
   const look = await runner.call("/look");
+  const question = systemQuestion(look);
+  if (question) throw new StepFailure("system-is-asking", { question });
   const frame = appFrame(look);
   const found = findTarget(target2, look.elements, translate);
   if (found.status === "found") return { point: [share2(found.point[0] / frame.width), share2(found.point[1] / frame.height)], by: found.by };
@@ -24489,7 +25704,7 @@ async function locate(runner, target2, translate) {
       return await locateOnce(runner, target2, translate);
     } catch (error62) {
       if (!(error62 instanceof StepFailure) || Date.now() - started > APP_WAIT_SECONDS * 1e3) throw error62;
-      await sleep4(250);
+      await sleep7(250);
     }
   }
 }
@@ -24521,7 +25736,8 @@ async function perform(runner, flow, flowDirectory, step, translate, language, t
       return { ...base, reacted: reply.reacted, settle: reply.settle, rest: reply.rest, waited: reply.acting + reply.waited };
     }
     case "type":
-    case "home": {
+    case "home":
+    case "back": {
       await runner.call("/settle", {});
       const text = step.do === "type" ? texts[step.id] ?? step.text : void 0;
       const reply = await runner.call("/act", { do: step.do, ...text !== void 0 ? { text } : {}, reaction: reactionWindow(step) });
@@ -24538,7 +25754,7 @@ async function perform(runner, flow, flowDirectory, step, translate, language, t
       return { ...base, reacted: null, settle: settled.settle, rest: settled.rest };
     }
     case "wait":
-      await sleep4(step.seconds * 1e3);
+      await sleep7(step.seconds * 1e3);
       return { ...base, reacted: null, settle: 0, rest: "still" };
   }
 }
@@ -24546,7 +25762,7 @@ async function readTexts(file2, flow) {
   if (!file2) return {};
   let parsed;
   try {
-    parsed = JSON.parse(await readFile5(resolve6(file2), "utf8"));
+    parsed = JSON.parse(await readFile8(resolve6(file2), "utf8"));
   } catch (error62) {
     throw new Error(`texts-unreadable: ${error62 instanceof Error ? error62.message : String(error62)}`);
   }
@@ -24559,53 +25775,82 @@ async function readTexts(file2, flow) {
   return parsed;
 }
 async function runFlow(options) {
+  const device = await resolveDevice(options.device);
+  return withApp(device.udid, () => walkFlow(device, options), async (user) => ({ ok: false, stopped: "the flow was not run: the user had the app meanwhile. Run it again if it still serves", user }));
+}
+async function walkFlow(device, options) {
+  if (options.take) mayRecord(device.udid);
   const flowPath = resolve6(options.flow);
   const flow = await readFlow(flowPath);
   const texts = await readTexts(options.texts, flow);
-  const device = await resolveDevice(options.device);
-  const runner = await connectRunner(device.udid, (message) => console.error(message));
+  sameSystem(device, flow);
+  const runner = await connectRunner2(device.udid, (message) => console.error(message));
   const language = { language: options.language ?? flow.language, locale: options.locale ?? flow.locale };
   const app = await appTranslator(device.udid, flow.app.bundleId, flow.language, language.language);
   const { pairs } = app;
   const translate = withWrittenTexts(app.translate, flow, texts);
   const languageFacts = language.language === flow.language ? {} : replayLanguageFacts(flow, language.language, texts, await appLanguages(device.udid, flow.app.bundleId).catch(() => null));
   const take = options.take ? resolve6(options.take) : null;
-  const recorder = { clock: null };
+  const recorder3 = { clock: null };
   const record2 = async () => {
-    if (!take || recorder.clock) return;
-    await startRecording({ take, device: device.udid, language: language.language, orientation: await shownOrientation(runner) ?? flow.orientation, flow: relative3(take, flowPath) });
-    recorder.clock = await takeClock(take);
+    if (!take || recorder3.clock) return;
+    await startRecording({ take, device: device.udid, language: language.language, orientation: takeSide(device, await shownOrientation(runner) ?? flow.orientation), flow: relative3(take, flowPath) });
+    recorder3.clock = await takeClock(take);
   };
-  const recording = () => recorder.clock !== null;
-  const clock = () => recorder.clock?.() ?? 0;
+  const recording = () => recorder3.clock !== null;
+  const clock = () => recorder3.clock?.() ?? 0;
   const results = [];
   const started = Date.now();
   for (const [index, step] of flow.steps.entries()) {
+    await noteWalk(device.udid, { flow: flowPath, done: index });
+    if (await isUsers(device.udid)) {
+      const stopped2 = take && recording() ? await stopRecording({ take, reason: `the user took the app over before ${step.id}` }) : null;
+      return {
+        ok: false,
+        device: device.name,
+        language: language.language,
+        stopped: `the user took the app over in the editor before ${step.id}. Your next command waits for them and tells you what they did`,
+        done: results,
+        ...stopped2 ? { take, recording: stopped2.recording, ...pausedIn(stopped2) } : {}
+      };
+    }
     if (!(index === 0 && step.do === "launch")) await record2();
-    const began = clock();
+    const began = clock(), beganAt = Date.now(), live = liveStep(flowPath, step.id);
     try {
       const result = await perform(runner, flow, dirname6(flowPath), step, translate, language, texts);
       results.push(result);
+      const doneAt = Date.now();
+      if (index === 0) tellLive(device.udid, { type: "walk", at: doneAt });
+      tellLive(device.udid, {
+        type: "step",
+        id: live,
+        do: step.do,
+        at: result.waited === void 0 ? beganAt : Math.round(doneAt - result.waited * 1e3),
+        settled: doneAt,
+        ...step.section ? { section: step.section } : {},
+        ...step.best ? { best: true } : {}
+      });
       if (!take) continue;
       await record2();
       const settledAt = clock();
       let shot;
       if (step.show) {
-        await mkdir7(join10(take, "shots"), { recursive: true });
-        shot = join10("shots", `${step.id}.png`);
-        await screenshot(device.udid, join10(take, shot), await shownOrientation(runner) ?? flow.orientation);
+        await mkdir11(join14(take, "shots"), { recursive: true });
+        shot = join14("shots", `${step.id}.png`);
+        await screenshot(device.udid, join14(take, shot), await shownOrientation(runner) ?? flow.orientation);
+        tellLive(device.udid, { type: "capture", id: step.id, path: join14(take, shot), at: doneAt, step: live });
       }
       const at = result.waited === void 0 ? began : Math.round((settledAt - result.waited) * 1e3) / 1e3;
       await appendRunStep(take, { id: step.id, do: step.do, at, settled: settledAt, reacted: result.reacted, ...shot ? { shot } : {}, ...step.note ? { note: step.note } : {} });
-      await sleep4(step.rest * 1e3);
+      await sleep7(step.rest * 1e3);
     } catch (error62) {
       if (!(error62 instanceof StepFailure)) {
         if (take && recording()) await stopRecording({ take, reason: `error at ${step.id}` }).catch(() => void 0);
         throw error62;
       }
-      const folder = take ?? join10(localCache, "checks", device.udid);
-      await mkdir7(folder, { recursive: true });
-      const shot = join10(folder, `failed-${step.id}.png`);
+      const folder = take ?? join14(localCache, "checks", device.udid);
+      await mkdir11(folder, { recursive: true });
+      const shot = join14(folder, `failed-${step.id}.png`);
       await screenshot(device.udid, shot, await shownOrientation(runner).catch(() => null) ?? flow.orientation).catch(() => void 0);
       const look = await runner.call("/look").catch(() => null);
       const notice = look ? listNotice(look) : void 0;
@@ -24621,7 +25866,7 @@ async function runFlow(options) {
         ...notice ? { notice } : {},
         elements: look ? readableElements(look.elements) : "unavailable"
       };
-      await writeFile6(join10(folder, `failed-${step.id}.json`), JSON.stringify(failure2, null, 2) + "\n");
+      await writeFile10(join14(folder, `failed-${step.id}.json`), JSON.stringify(failure2, null, 2) + "\n");
       const stopped2 = take && recording() ? await stopRecording({ take, reason: `${error62.reason} at ${step.id}` }) : null;
       return {
         ok: false,
@@ -24631,10 +25876,11 @@ async function runFlow(options) {
         ...languageFacts,
         failed: failure2,
         done: results,
-        ...stopped2 ? { take, recording: stopped2.recording, upload: stopped2.upload, ...stopped2.uploadIssue ? { uploadIssue: stopped2.uploadIssue } : {} } : {}
+        ...stopped2 ? { take, recording: stopped2.recording, upload: stopped2.upload, ...pausedIn(stopped2), ...stopped2.uploadIssue ? { uploadIssue: stopped2.uploadIssue } : {} } : {}
       };
     }
   }
+  await noteWalk(device.udid, { flow: flowPath });
   const stopped = take && recording() ? await stopRecording({ take }) : null;
   return {
     ok: true,
@@ -24649,10 +25895,12 @@ async function runFlow(options) {
       recording: stopped.recording,
       recordingSeconds: stopped.seconds,
       upload: stopped.upload,
+      ...pausedIn(stopped),
       ...stopped.uploadIssue ? { uploadIssue: stopped.uploadIssue } : {}
     } : {}
   };
 }
+var pausedIn = ({ paused }) => paused ? { paused } : {};
 var baseLanguage = (language) => language.split(/[-_]/)[0].toLowerCase();
 function withWrittenTexts(translate, flow, texts) {
   const written = flow.steps.flatMap((step) => step.do === "type" && texts[step.id] && texts[step.id] !== step.text ? [[step.text, texts[step.id]]] : []);
@@ -24663,10 +25911,10 @@ function withWrittenTexts(translate, flow, texts) {
 }
 function replayLanguageFacts(flow, language, texts, shipped) {
   const typedAsRecorded = flow.steps.flatMap((step) => step.do === "type" && texts[step.id] === void 0 ? [{ step: step.id, text: step.text }] : []);
-  const has = !shipped || !shipped.languages.length || baseLanguage(shipped.development) === baseLanguage(language) || shipped.languages.some((entry) => baseLanguage(entry.language) === baseLanguage(language));
+  const has2 = !shipped || !shipped.languages.length || shipped.development !== null && baseLanguage(shipped.development) === baseLanguage(language) || shipped.languages.some((entry) => baseLanguage(entry.language) === baseLanguage(language));
   return {
     ...typedAsRecorded.length ? { typedAsRecorded, typedNote: `these steps typed the ${flow.language} text they were walked with; give --texts to write it in ${language}` } : {},
-    ...has ? {} : { appLanguageMissing: `the app ships no ${language} strings (it has ${shipped.languages.map((entry) => entry.language).join(", ")}); its own text shows in ${shipped.development}` }
+    ...has2 ? {} : { appLanguageMissing: `the app ships no ${language} strings (it has ${shipped.languages.map((entry) => entry.language).join(", ")}); its own text shows in ${shipped.development ?? "the language it falls back on"}` }
   };
 }
 var NO_START_STATE = "this flow has no setup.directory, so the app started with the data the last run left (a switch or slider already moved, an item already added), which can stop a step that worked when walked. A flow begun with `sim launch` now keeps its start state; for this one, walk it again into a new flow file, or give it a setup folder";
@@ -24681,12 +25929,317 @@ function describeTarget2(target2, look) {
   };
 }
 
+// packages/cli/src/user-walk.ts
+import { mkdir as mkdir12, rm as rm12 } from "node:fs/promises";
+import { existsSync as existsSync4 } from "node:fs";
+import { dirname as dirname7, join as join15, relative as relative4 } from "node:path";
+import sharp8 from "sharp";
+var STILL_MS = 600;
+var TREE_MS = 1500;
+var STAY_MS = 1e3;
+var TAP_POINTS = 10;
+var LONG_PRESS_SECONDS = 0.5;
+var VISIBLE = 2e-3;
+var FIELDS = /* @__PURE__ */ new Set(["textField", "searchField", "textView", "secureTextField"]);
+var sleep8 = (ms) => new Promise((done) => setTimeout(done, ms));
+var round5 = (value) => Math.round(Math.min(1, Math.max(0, value)) * 1e4) / 1e4;
+var inApp = ([x2, y], orientation) => orientation === "landscapeLeft" ? [round5(y), round5(1 - x2)] : orientation === "landscapeRight" ? [round5(1 - y), round5(x2)] : [round5(x2), round5(y)];
+var within = ([x2, y, w, h], [px, py]) => px >= x2 && px <= x2 + w && py >= y && py <= y + h;
+var points = ([x2, y], frame) => [x2 * frame.width, y * frame.height];
+var onKeyboard = (screen, at) => screen.elements.some((element) => element.type === "keyboard" && within(element.frame, points(at, screen.frame)));
+function sameUnder(one, other, at) {
+  const [a, b] = [one, other].map((screen) => {
+    const index = elementAt(screen.elements, points(at, screen.frame));
+    return index === null ? null : screen.elements[index];
+  });
+  return !!a && !!b && a.type === b.type && a.id === b.id && a.label === b.label && a.frame.every((value, i2) => Math.abs(value - b.frame[i2]) <= 1);
+}
+function gestureOf(touch, seconds2, screen, orientation) {
+  const at = inApp(touch.at, orientation), to = inApp(touch.to, orientation);
+  const [ax, ay] = points(at, screen.frame), [bx, by] = points(to, screen.frame);
+  if (Math.hypot(bx - ax, by - ay) >= TAP_POINTS) return { do: "swipe", from: at, to, seconds: Math.min(5, Math.max(0.05, Math.round(touch.held * 100) / 100)) };
+  const { target: target2 } = describeTarget(screen.elements, screen.frame, [ax, ay]);
+  return seconds2 >= LONG_PRESS_SECONDS ? { do: "longPress", target: target2, seconds: Math.min(10, Math.round(seconds2 * 10) / 10) } : { do: "tap", target: target2 };
+}
+function typedBetween(before, after) {
+  const fields = (elements) => {
+    const seen = /* @__PURE__ */ new Map();
+    return new Map(elements.filter((element) => FIELDS.has(element.type)).map((element) => {
+      const name = `${element.type}#${element.id ?? ""}|${element.placeholder ?? ""}`, count = seen.get(name) ?? 0;
+      seen.set(name, count + 1);
+      return [`${name}|${count}`, { secret: element.type === "secureTextField", value: element.value === element.placeholder ? "" : element.value ?? "" }];
+    }));
+  };
+  const was = fields(before), now = fields(after);
+  const changed = [...now].flatMap(([name, field2]) => {
+    const old = was.get(name);
+    return !old || field2.value === old.value ? [] : [{ ...field2, was: old.value }];
+  });
+  if (changed.some((field2) => field2.secret)) return "password";
+  if (changed.length === 1 && changed[0].value.startsWith(changed[0].was)) return { text: changed[0].value.slice(changed[0].was.length) };
+  return null;
+}
+function stepLine(step) {
+  if (step.do === "tap" || step.do === "longPress") {
+    const { type, label: label2, id } = step.target;
+    return `${step.id} ${step.do === "tap" ? "tap" : "long-press"} ${type}${id ? ` #${id}` : ""}${label2 ? ` ${JSON.stringify(label2.slice(0, 80))}` : ""}`;
+  }
+  if (step.do === "swipe") return `${step.id} swipe ${step.from.join(",")} to ${step.to.join(",")}`;
+  return `${step.id} ${step.do}${step.do === "type" ? ` ${JSON.stringify(step.text)}` : ""}`;
+}
+var differs = (one, other) => {
+  if (!one || !other || one.length !== other.length) return true;
+  let sum = 0;
+  for (let i2 = 0; i2 < one.length; i2++) sum += Math.abs(one[i2] - other[i2]);
+  return sum / one.length / 255 > VISIBLE;
+};
+async function keepUserWalk(device, messages, say) {
+  const { udid } = device, walk = await currentWalk(udid);
+  if (!walk) throw new Error("no-walk: the AI has not opened an app yet");
+  const base = await readFlow(walk.flow), beside = dirname7(walk.flow);
+  const steps = walk.done === void 0 ? base.steps : base.steps.slice(0, walk.done);
+  let number4 = 1;
+  while (existsSync4(join15(beside, `by-user-${number4}`)) || existsSync4(join15(beside, `by-user-${number4}.json`))) number4++;
+  const own2 = join15(beside, `by-user-${number4}`);
+  const flowPath = walk.done === void 0 ? walk.flow : `${own2}.json`;
+  const runner = await connectRunner2(udid);
+  await runner.call("/app", { bundleId: base.app.bundleId });
+  let orientation = await shownOrientation(runner) ?? base.orientation, size = "", away = false;
+  const see = async () => {
+    const began = Date.now(), look = await runner.call("/look", {}, 20);
+    const system = !!look.system, frame = appFrame(look), sides = `${frame.width}×${frame.height}`;
+    if (size && sides !== size) orientation = await shownOrientation(runner) ?? orientation;
+    size = sides;
+    away = look.tree === "unavailable" && /not in front/.test(look.treeError ?? "");
+    return { elements: look.elements, frame, system, grey: null, thumb: null, orientation, began };
+  };
+  const picture2 = async () => {
+    const grey = Buffer.from((await runner.call("/picture", {}, 20)).picture, "base64");
+    return { grey, thumb: await sharp8(grey).resize({ width: 64 }).greyscale().raw().toBuffer() };
+  };
+  const running = await activeTake(udid);
+  const recorded = running ? Promise.resolve(running) : startRecording({ take: own2, device: udid, language: base.language, orientation, flow: relative4(own2, flowPath) }).then(() => own2, () => null);
+  const kept = [], unclear = [];
+  let latest = Object.assign(await see(), await picture2().catch(() => ({}))), before = latest, password = false;
+  let finger = false, dirty = false, over = false;
+  let downAt = 0, endedAt = 0, changedAt = 0, changedBefore = 0, treeAt = latest.began;
+  let typing = null;
+  let lastStill = latest.thumb;
+  let looks = [];
+  say({ ready: true });
+  const nextId = () => nextStepId({ steps: [...steps, ...kept.map(({ id }) => ({ id }))] });
+  const add = (step, on, began, ended) => {
+    kept.push({ id: nextId(), step, before: on, began, ended, changed: null });
+    return kept.at(-1);
+  };
+  const drop = (entry) => {
+    kept.splice(kept.indexOf(entry), 1);
+  };
+  const withPicture = async (step, on) => {
+    if (step.do !== "tap" && step.do !== "longPress" || !on.grey) return step;
+    const [left, top, width, height] = pictureRect(step.target, on.frame);
+    const picture3 = await sharp8(on.grey).extract({ left, top, width, height }).toColourspace("b-w").png().toBuffer().then((data) => data.toString("base64"), () => null);
+    return picture3 ? { ...step, target: { ...step.target, picture: picture3, pictureFrame: toShares([left, top, width, height], on.frame) } } : step;
+  };
+  const endTyping = (enter, t = Date.now()) => {
+    if (!typing && !enter) return;
+    const { before: on, began, ended, drawn } = typing ?? { before: latest, began: t, ended: t, drawn: t }, typed = !!typing;
+    typing = null;
+    const entry = add(null, on, began, enter ? t : ended);
+    const decide = (view) => {
+      const text = typed ? view && typedBetween(on.elements, view.elements) : { text: "" };
+      if (text === "password") password = true;
+      else if (text && text.text.length + (enter ? 1 : 0)) entry.step = { do: "type", text: (text.text + (enter ? "\n" : "")).slice(0, 500) };
+      else {
+        if (!text) unclear.push(`what was typed after ${kept.slice(0, kept.indexOf(entry)).filter(({ step }) => step).at(-1)?.id ?? "the start"}`);
+        drop(entry);
+      }
+    };
+    if (!typed || drawn !== null && latest.began > drawn) decide(latest);
+    else entry.decide = decide;
+  };
+  const touched = ({ touch, t, end }) => {
+    const on = latest, previous = before, at = inApp(touch.at, on.orientation);
+    const sure = on.began > endedAt && (changedBefore <= on.began || previous.began > endedAt && previous !== on && sameUnder(previous, on, at));
+    endedAt = end;
+    if (onKeyboard(on, at)) {
+      const key = elementAt(on.elements, points(at, on.frame));
+      if (key !== null && on.elements[key].id === "Return") endTyping(true, end);
+      else typing = { before: typing?.before ?? on, began: typing?.began ?? t, ended: end, drawn: null };
+      return;
+    }
+    endTyping(false);
+    if (on.system) return;
+    const entry = add(gestureOf(touch, (end - t) / 1e3, on, on.orientation), on, t, end);
+    const named2 = async () => {
+      entry.step = await withPicture(entry.step, on);
+    };
+    if (entry.step.do === "swipe") return;
+    entry.decide = async (view) => {
+      if (sure || view && sameUnder(on, view, at)) return named2();
+      if (view && onKeyboard(view, at)) return drop(entry);
+      if (entry.step && "target" in entry.step) entry.step = { ...entry.step, target: { type: "unknown", frame: [0, 0, 1, 1], point: at } };
+      unclear.push(entry.id);
+    };
+  };
+  const take = async (view) => {
+    if (JSON.stringify(view.elements) !== JSON.stringify(latest.elements)) treeAt = view.began;
+    before = latest;
+    latest = view;
+    for (const entry of [...kept]) if (entry.decide && view.began > entry.ended) {
+      const { decide } = entry;
+      delete entry.decide;
+      await decide(view);
+    }
+    for (const look of looks.splice(0)) look(view);
+  };
+  const rest = async (now, ending = false) => {
+    const last = kept.at(-1);
+    if (typing && now - typing.ended > STAY_MS) endTyping(false);
+    if (!last || last.decide || finger || latest.began <= last.ended) return;
+    if (!last.settled) {
+      const still = now - Math.max(changedAt, last.ended) >= STILL_MS, moving = now - Math.max(treeAt, last.ended) >= TREE_MS;
+      if (!still && !moving && !ending) return;
+      last.settled = { at: Math.max(last.ended, still ? changedAt : treeAt), rest: still ? "still" : moving ? "moving" : "unsettled" };
+      last.reacted = differs(last.before.thumb, latest.thumb) || JSON.stringify(last.before.elements) !== JSON.stringify(latest.elements);
+    }
+    if (last.shot === void 0) {
+      last.shot = "";
+      if (latest.system || !latest.grey || !differs(lastStill, latest.thumb)) return;
+      const directory2 = join15(await recorded ?? own2, "shots"), path2 = join15(directory2, `${last.id}.png`);
+      await mkdir12(directory2, { recursive: true });
+      const began = Date.now();
+      await screenshot(udid, path2, latest.orientation);
+      if (finger || downAt >= began) await rm12(path2, { force: true });
+      else last.shot = path2;
+    }
+    if (!last.shot || last.stayed || !ending && Date.now() - last.settled.at < STAY_MS) return;
+    last.stayed = true;
+    lastStill = latest.thumb;
+    tellLive(udid, { type: "capture", id: last.id, path: last.shot, at: last.settled.at, step: liveStep(flowPath, last.id) });
+  };
+  const looking = (async () => {
+    while (!over) {
+      if (finger || !dirty) {
+        await rest(Date.now());
+        await sleep8(40);
+        continue;
+      }
+      dirty = false;
+      const view = await see().catch(() => null);
+      if (!view) {
+        await sleep8(300);
+        dirty = true;
+        continue;
+      }
+      if (finger || downAt >= view.began) {
+        dirty = true;
+        continue;
+      }
+      await take(view);
+      const began = Date.now(), seen = away ? null : await picture2().catch(() => null);
+      if (finger || downAt >= began) dirty = true;
+      else if (seen) {
+        Object.assign(view, seen);
+        await rest(Date.now());
+      }
+    }
+  })();
+  const lookNow2 = (ms) => {
+    const from = Date.now();
+    dirty = true;
+    return Promise.race([sleep8(ms).then(() => null), new Promise((done2) => {
+      const wait = (view) => {
+        if (view.began >= from) done2(view);
+        else {
+          looks.push(wait);
+          dirty = true;
+        }
+      };
+      looks.push(wait);
+    })]);
+  };
+  for await (const message of messages) {
+    if ("down" in message) {
+      finger = true;
+      downAt = message.down;
+      changedBefore = changedAt;
+    } else if ("touch" in message) {
+      finger = false;
+      touched(message);
+      dirty = true;
+    } else if ("key" in message) {
+      typing = { before: typing?.before ?? latest, began: typing?.began ?? message.key, ended: message.key, drawn: null };
+      endedAt = message.key;
+      dirty = true;
+    } else if ("changed" in message) {
+      changedAt = message.changed;
+      dirty = true;
+      if (typing && message.changed >= typing.ended) typing.drawn ??= message.changed;
+      const last = kept.at(-1);
+      if (last && last.changed === null && message.changed >= last.began) last.changed = message.changed;
+    } else if ("enter" in message) {
+      endTyping(true, message.enter);
+      endedAt = message.enter;
+      dirty = true;
+    } else break;
+  }
+  finger = false;
+  endTyping(false);
+  if (kept.some((entry) => entry.decide) || latest.began <= Math.max(changedAt, endedAt)) await lookNow2(5e3);
+  over = true;
+  await looking;
+  for (const entry of [...kept]) if (entry.decide) {
+    const { decide } = entry;
+    delete entry.decide;
+    await decide(null);
+  }
+  await rest(Date.now(), true).catch(() => void 0);
+  for (const entry of kept) if (entry.shot && !entry.stayed) {
+    await rm12(entry.shot, { force: true });
+    delete entry.shot;
+  }
+  const done = kept.filter((entry) => entry.step !== null);
+  const flowSteps = done.map(({ id, step, settled, changed, ended, reacted, shot }) => ({
+    ...step,
+    id,
+    rest: 2,
+    ...shot ? { show: true } : {},
+    ...settled ? { seen: { reacted: reacted ? Math.max(0, ((changed ?? ended) - ended) / 1e3) : null, settle: Math.max(0, (settled.at - ended) / 1e3), rest: settled.rest } } : {}
+  }));
+  if (flowSteps.length) {
+    const flow = walk.done === void 0 ? await readFlow(flowPath) : { ...base, steps };
+    await writeFlow(flowPath, { ...flow, steps: [...flow.steps, ...flowSteps] });
+  }
+  for (const { id, step, began, settled } of done) tellLive(udid, { type: "step", id: liveStep(flowPath, id), do: step.do, at: began, settled: settled?.at ?? null });
+  const folder = await recorded;
+  if (folder) {
+    const zero = Date.now() - (await takeClock(folder))() * 1e3, at = (ms) => Math.max(0, Math.round(ms - zero) / 1e3);
+    for (const { id, step, began, settled, changed, ended, reacted, shot } of done) {
+      await appendRunStep(folder, {
+        id,
+        do: step.do,
+        at: at(began),
+        settled: settled ? at(settled.at) : null,
+        reacted: reacted ? Math.max(0, ((changed ?? ended) - ended) / 1e3) : null,
+        ...shot ? { shot: relative4(folder, shot) } : {}
+      });
+    }
+    if (!running) await stopRecording({ take: folder, reason: "the user handed the app back" });
+  }
+  const stills = kept.flatMap(({ shot }) => shot ? [shot] : []);
+  const turn2 = { kept: true, steps: flowSteps.map(stepLine), flow: flowPath, ...folder ? { take: folder } : {}, stills, ...unclear.length ? { unclear } : {}, ...password ? { password } : {} };
+  if (flowSteps.length || unclear.length || password) await keepUserTurn(udid, turn2);
+  else if (!running) await rm12(own2, { recursive: true, force: true });
+  return { steps: flowSteps.length };
+}
+
 // packages/cli/src/store-check.ts
-import { copyFile as copyFile3, readdir as readdir8, readFile as readFile7, mkdir as mkdir9, writeFile as writeFile8, stat as stat5 } from "node:fs/promises";
+import { copyFile as copyFile3, readdir as readdir11, readFile as readFile10, mkdir as mkdir14, writeFile as writeFile12, stat as stat6 } from "node:fs/promises";
 import { createReadStream } from "node:fs";
-import { createHash as createHash3 } from "node:crypto";
-import { basename as basename3, extname as extname3, join as join12, resolve as resolve8 } from "node:path";
-import sharp6 from "sharp";
+import { createHash as createHash5 } from "node:crypto";
+import { basename as basename3, extname as extname3, join as join17, resolve as resolve8 } from "node:path";
+import sharp9 from "sharp";
 
 // packages/cli/src/store-locales.ts
 var STORE_LOCALES = {
@@ -24761,11 +26314,11 @@ function storeLocaleFor(name) {
 }
 
 // packages/cli/src/store-preview.ts
-import { execFile as execFile7 } from "node:child_process";
-import { access, mkdir as mkdir8, mkdtemp as mkdtemp4, readdir as readdir7, readFile as readFile6, rm as rm8, stat as stat4, writeFile as writeFile7 } from "node:fs/promises";
+import { execFile as execFile9 } from "node:child_process";
+import { access, mkdir as mkdir13, mkdtemp as mkdtemp4, readdir as readdir10, readFile as readFile9, rm as rm13, stat as stat5, writeFile as writeFile11 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
-import { dirname as dirname7, extname as extname2, join as join11, relative as relative4, resolve as resolve7 } from "node:path";
-import { promisify as promisify7 } from "node:util";
+import { dirname as dirname8, extname as extname2, join as join16, relative as relative5, resolve as resolve7 } from "node:path";
+import { promisify as promisify9 } from "node:util";
 
 // packages/cli/src/video-probe.ts
 import { open as open5 } from "node:fs/promises";
@@ -24842,7 +26395,7 @@ async function probeVideo(file2) {
       const wideMediaTimes = data[mdhd.body] === 1;
       const mediaScale = data.readUInt32BE(mdhd.body + (wideMediaTimes ? 20 : 12));
       const mediaDuration = wideMediaTimes ? Number(data.readBigUInt64BE(mdhd.body + 24)) : data.readUInt32BE(mdhd.body + 16);
-      const seconds = mediaScale ? mediaDuration / mediaScale : 0;
+      const seconds2 = mediaScale ? mediaDuration / mediaScale : 0;
       const stsd = child(data, stbl, "stsd"), stsz = child(data, stbl, "stsz"), stts = child(data, stbl, "stts");
       if (!stsd) continue;
       const entry = boxes(data, stsd.body + 8, stsd.end).next().value;
@@ -24853,7 +26406,7 @@ async function probeVideo(file2) {
         if (fixed) bytes = fixed * count;
         else for (let i2 = 0; i2 < count; i2++) bytes += data.readUInt32BE(stsz.body + 12 + i2 * 4);
       }
-      const bitrate = seconds ? Math.round(bytes * 8 / seconds) : 0;
+      const bitrate = seconds2 ? Math.round(bytes * 8 / seconds2) : 0;
       if (kind === "vide" && !video) {
         const wideTrackTimes = data[tkhd.body] === 1;
         const matrix = tkhd.body + (wideTrackTimes ? 52 : 40);
@@ -24877,7 +26430,7 @@ async function probeVideo(file2) {
           codec: codec2,
           enabled,
           frames,
-          fps: seconds ? Math.round(frames / seconds * 100) / 100 : 0,
+          fps: seconds2 ? Math.round(frames / seconds2 * 100) / 100 : 0,
           maxFps: Number.isFinite(minDelta) ? Math.round(mediaScale / minDelta * 100) / 100 : 0,
           bitrate
         };
@@ -24913,13 +26466,13 @@ async function probeVideo(file2) {
     await handle.close();
   }
 }
-async function setPosterTime(file2, seconds) {
+async function setPosterTime(file2, seconds2) {
   const handle = await open5(file2, "r+");
   try {
     const movie = await readMovie(handle);
     if (movie.container !== "quicktime") throw new Error("poster-needs-quicktime: only a QuickTime movie (.mov) has a poster time");
     const value = Buffer.alloc(4);
-    value.writeUInt32BE(Math.round(seconds * movie.timescale));
+    value.writeUInt32BE(Math.round(seconds2 * movie.timescale));
     await handle.write(value, 0, 4, movie.offset + posterOffset(movie));
   } finally {
     await handle.close();
@@ -24927,7 +26480,7 @@ async function setPosterTime(file2, seconds) {
 }
 
 // packages/cli/src/store-preview.ts
-var run7 = promisify7(execFile7);
+var run9 = promisify9(execFile9);
 var turn = (...sizes) => sizes.flatMap(([w, h]) => [[w, h], [h, w]]);
 var PREVIEW_SIZES = [
   { id: "IPHONE", label: "iPhone with Face ID or Dynamic Island", sizes: turn([886, 1920]) },
@@ -25437,16 +26990,16 @@ function metas(html) {
 async function remoteLoads(folder) {
   const found = [];
   const walk = async (dir) => {
-    for (const entry of await readdir7(dir, { withFileTypes: true })) {
-      const path2 = join11(dir, entry.name);
+    for (const entry of await readdir10(dir, { withFileTypes: true })) {
+      const path2 = join16(dir, entry.name);
       if (entry.isDirectory()) {
         if (!entry.name.startsWith(".") && entry.name !== "node_modules") await walk(path2);
         continue;
       }
-      if (!/\.(html?|css|svg)$/i.test(entry.name) || (await stat4(path2)).size > 5 * 1024 * 1024) continue;
-      const text = await readFile6(path2, "utf8");
+      if (!/\.(html?|css|svg)$/i.test(entry.name) || (await stat5(path2)).size > 5 * 1024 * 1024) continue;
+      const text = await readFile9(path2, "utf8");
       const patterns = [/<(?:img|video|source|script|link|iframe|audio|image|use)\b[^>]*?\b(?:src|href|xlink:href)\s*=\s*["']?(https?:\/\/[^"'\s>]+)/gi, /url\(\s*["']?(https?:\/\/[^"')\s]+)/gi, /@import\s+["'](https?:\/\/[^"']+)/gi];
-      for (const pattern of patterns) for (const match of text.matchAll(pattern)) found.push(`${relative4(folder, path2)} loads ${match[1]}`);
+      for (const pattern of patterns) for (const match of text.matchAll(pattern)) found.push(`${relative5(folder, path2)} loads ${match[1]}`);
     }
   };
   await walk(folder);
@@ -25459,58 +27012,58 @@ async function makePreview(options) {
   const frames = options.frames ? resolve7(options.frames) : null;
   if (frames && await access(frames).then(() => true, () => false)) throw new Error(`frames-exists: ${frames}; name a new folder for the frame sheet`);
   const given = resolve7(options.page);
-  const info = await stat4(given).catch(() => null);
+  const info = await stat5(given).catch(() => null);
   if (!info) throw new Error(`page-missing: ${given} does not exist`);
-  const folder = info.isDirectory() ? given : dirname7(given);
+  const folder = info.isDirectory() ? given : dirname8(given);
   if (!info.isDirectory() && !/^index\.html$/i.test(given.split("/").pop())) throw new Error("page-missing: name the page folder, or its index.html");
-  const html = await readFile6(join11(folder, "index.html"), "utf8").catch(() => null);
+  const html = await readFile9(join16(folder, "index.html"), "utf8").catch(() => null);
   if (html === null) throw new Error(`page-missing: ${folder} has no index.html`);
-  if (frames && !relative4(folder, frames).startsWith("..") && relative4(folder, frames) !== "") throw new Error("frames-inside-page: write the frame sheet outside the page folder");
+  if (frames && !relative5(folder, frames).startsWith("..") && relative5(folder, frames) !== "") throw new Error("frames-inside-page: write the frame sheet outside the page folder");
   const duration3 = metas(html).get("duration");
   if (duration3 === void 0) throw new Error(`page-duration: add <meta name="duration" content="SECONDS"> to index.html; App Store previews are ${PREVIEW_SECONDS.min} to ${PREVIEW_SECONDS.max} seconds`);
-  const seconds = Number(duration3);
-  if (!Number.isFinite(seconds) || seconds < PREVIEW_SECONDS.min || seconds > PREVIEW_SECONDS.max) throw new Error(`preview-length: the page says ${duration3} seconds; App Store previews are ${PREVIEW_SECONDS.min} to ${PREVIEW_SECONDS.max} seconds`);
+  const seconds2 = Number(duration3);
+  if (!Number.isFinite(seconds2) || seconds2 < PREVIEW_SECONDS.min || seconds2 > PREVIEW_SECONDS.max) throw new Error(`preview-length: the page says ${duration3} seconds; App Store previews are ${PREVIEW_SECONDS.min} to ${PREVIEW_SECONDS.max} seconds`);
   const sizeText = options.size ?? "886x1920";
   const match = /^(\d+)x(\d+)$/.exec(sizeText);
   if (!match || !previewSizeOf(Number(match[1]), Number(match[2]))) throw new Error(`preview-size: ${sizeText} is not an accepted size (${PREVIEW_SIZES.flatMap((item) => item.sizes.map(([w, h]) => `${w}x${h}`)).join(", ")})`);
   const width = Number(match[1]), height = Number(match[2]);
-  if (options.poster !== void 0 && (options.poster < 0 || options.poster >= seconds)) throw new Error(`preview-poster: the poster time must be within the preview's ${seconds} seconds`);
+  if (options.poster !== void 0 && (options.poster < 0 || options.poster >= seconds2)) throw new Error(`preview-poster: the poster time must be within the preview's ${seconds2} seconds`);
   const remote = await remoteLoads(folder);
   if (remote.length) throw new Error(`page-remote: ${remote[0]}${remote.length > 1 ? ` (and ${remote.length - 1} more)` : ""}; a preview renders offline, so put the file in the page folder`);
   if (options.music && !await access(resolve7(options.music)).then(() => true, () => false)) throw new Error(`music-unreadable: ${resolve7(options.music)} does not exist`);
-  if (process.platform !== "darwin" || !await run7("xcrun", ["--find", "swift"]).then(() => true, () => false))
+  if (process.platform !== "darwin" || !await run9("xcrun", ["--find", "swift"]).then(() => true, () => false))
     throw new Error("store-preview-needs-mac: rendering a preview uses the Mac's own WebKit and video encoder (Xcode)");
-  const workspace = await mkdtemp4(join11(tmpdir3(), "crescreendo-preview-"));
-  if (frames) await mkdir8(frames, { recursive: true });
+  const workspace = await mkdtemp4(join16(tmpdir3(), "crescreendo-preview-"));
+  if (frames) await mkdir13(frames, { recursive: true });
   const started = Date.now();
   let flashes = [];
   const stutters = [];
   try {
-    const script = join11(workspace, "preview.swift"), specFile = join11(workspace, "spec.json");
-    await writeFile7(script, RENDERER);
-    await mkdir8(join11(workspace, "rules"));
-    await writeFile7(specFile, JSON.stringify({ folder, width, height, seconds, output: output2, silence: join11(workspace, "silence.caf"), music: options.music ? resolve7(options.music) : null, bitrate: BITRATE, frames, poster: options.poster ?? 5, rules: join11(workspace, "rules") }));
-    const { stdout } = await run7("xcrun", ["swift", script, specFile], { maxBuffer: 4 * 1024 * 1024, timeout: 60 * 60 * 1e3 });
+    const script2 = join16(workspace, "preview.swift"), specFile = join16(workspace, "spec.json");
+    await writeFile11(script2, RENDERER);
+    await mkdir13(join16(workspace, "rules"));
+    await writeFile11(specFile, JSON.stringify({ folder, width, height, seconds: seconds2, output: output2, silence: join16(workspace, "silence.caf"), music: options.music ? resolve7(options.music) : null, bitrate: BITRATE, frames, poster: options.poster ?? 5, rules: join16(workspace, "rules") }));
+    const { stdout } = await run9("xcrun", ["swift", script2, specFile], { maxBuffer: 4 * 1024 * 1024, timeout: 60 * 60 * 1e3 });
     flashes = (/^flashes (.*)$/m.exec(stdout)?.[1] ?? "").split(",").filter(Boolean).map(Number);
     for (const [, from, to, shown, file2] of stdout.matchAll(/^stutter (\S+) (\S+) (\S+) (.+)$/gm)) {
-      const name = relative4(folder, file2);
+      const name = relative5(folder, file2);
       if (!stutters.some((gap2) => gap2.file === name && gap2.from === Number(from))) stutters.push({ file: name, from: Number(from), to: Number(to), shown: Number(shown) });
     }
     stutters.sort((a, b) => a.shown - b.shown);
   } catch (error62) {
-    await rm8(output2, { force: true });
-    if (frames) await rm8(frames, { recursive: true, force: true });
+    await rm13(output2, { force: true });
+    if (frames) await rm13(frames, { recursive: true, force: true });
     const lines = String(error62.stderr || error62.message).split("\n");
     const own2 = lines.find((line) => /^(page|preview|music)-[a-z-]+:/.test(line));
     if (own2) throw new Error(own2);
     const reason = lines.find((line) => /: error: /.test(line))?.replace(/^.*: error: /, "Swift: ") ?? lines.find((line) => /reason: /.test(line))?.replace(/^.*reason: /, "") ?? lines.filter((line) => line.trim() && !/warning:|note:|^\s*\d* \|/.test(line)).slice(-2).join(" ");
     throw new Error(`preview-failed: ${reason.slice(0, 400)}`);
   } finally {
-    await rm8(workspace, { recursive: true, force: true });
+    await rm13(workspace, { recursive: true, force: true });
   }
   if (options.poster !== void 0) await setPosterTime(output2, options.poster);
   const facts = await probeVideo(output2);
-  const bytes = (await stat4(output2)).size;
+  const bytes = (await stat5(output2)).size;
   const problems = previewProblems(output2, facts, bytes);
   if (flashes.length) problems.push({
     level: "warning",
@@ -25521,7 +27074,7 @@ async function makePreview(options) {
   for (const gap2 of stutters) problems.push({
     level: "warning",
     code: "preview-footage-stutter",
-    file: join11(folder, gap2.file),
+    file: join16(folder, gap2.file),
     message: `${gap2.file} has no frames from ${gap2.from} to ${gap2.to} s while the screen moves, so the preview holds still and then jumps at ${gap2.shown} s. Screen recordings drop frames when the computer is busy: cut around that moment, or record it again.`
   });
   return {
@@ -25535,7 +27088,7 @@ async function makePreview(options) {
     bytes,
     sound: options.music ? "music, faded out at the end" : "silent stereo track",
     poster: facts.posterSeconds ?? "not set: App Store Connect shows the frame at 5 seconds",
-    ...frames ? { frames: { sheet: join11(frames, "sheet.png"), poster: join11(frames, "poster.png"), every: 0.5, perRow: width < height ? 10 : 5 } } : {},
+    ...frames ? { frames: { sheet: join16(frames, "sheet.png"), poster: join16(frames, "poster.png"), every: 0.5, perRow: width < height ? 10 : 5 } } : {},
     renderSeconds: Math.round((Date.now() - started) / 1e3),
     problems
   };
@@ -25569,20 +27122,20 @@ function displayClassOf(width, height) {
 var byName = (a, b) => a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
 var visible = (name) => !name.startsWith(".");
 async function languageFolders(folder, locale) {
-  const entries = (await readdir8(folder, { withFileTypes: true })).filter((entry) => visible(entry.name));
+  const entries = (await readdir11(folder, { withFileTypes: true })).filter((entry) => visible(entry.name));
   const subfolders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort(byName);
   const loose = entries.filter((entry) => entry.isFile() && (IMAGE.test(extname3(entry.name)) || VIDEO.test(extname3(entry.name))));
   if (loose.length && subfolders.length) throw new Error(`mixed-layout: ${folder} has both screenshots or previews and subfolders; put each language's files in its own subfolder`);
   if (loose.length || !subfolders.length) return [{ locale: locale ?? "", directory: folder }];
   if (locale) throw new Error("locale-option-with-subfolders: --locale is for a folder that holds one language; here each subfolder is a locale");
-  return subfolders.map((name) => ({ locale: name, directory: join12(folder, name) }));
+  return subfolders.map((name) => ({ locale: name, directory: join17(folder, name) }));
 }
 async function inspect(file2) {
-  const bytes = await readFile7(file2);
-  const meta3 = await sharp6(bytes).metadata();
+  const bytes = await readFile10(file2);
+  const meta3 = await sharp9(bytes).metadata();
   let alpha = "none";
   if (meta3.hasAlpha) {
-    alpha = (await sharp6(bytes).stats()).isOpaque ? "opaque" : "transparent";
+    alpha = (await sharp9(bytes).stats()).isOpaque ? "opaque" : "transparent";
   }
   const width = meta3.autoOrient?.width ?? meta3.width, height = meta3.autoOrient?.height ?? meta3.height;
   return {
@@ -25592,32 +27145,32 @@ async function inspect(file2) {
     height,
     format: meta3.format ?? "unknown",
     bytes: bytes.length,
-    sha256: createHash3("sha256").update(bytes).digest("hex"),
+    sha256: createHash5("sha256").update(bytes).digest("hex"),
     displayClass: displayClassOf(width, height)?.id ?? null,
     alpha
   };
 }
 async function sha256Of(file2) {
-  const hash2 = createHash3("sha256");
+  const hash2 = createHash5("sha256");
   for await (const chunk of createReadStream(file2)) hash2.update(chunk);
   return hash2.digest("hex");
 }
 async function inspectStoreFolder(options) {
   const folder = resolve8(options.folder);
-  if (!(await stat5(folder)).isDirectory()) throw new Error(`not-a-folder: ${folder}`);
+  if (!(await stat6(folder)).isDirectory()) throw new Error(`not-a-folder: ${folder}`);
   const problems = [], notes = [], sets = [], previews = [];
   const languages = await languageFolders(folder, options.locale);
-  for (const { locale, directory } of languages) {
+  for (const { locale, directory: directory2 } of languages) {
     const storeLocale = locale ? storeLocaleFor(locale) : null;
-    if (locale && !storeLocale) problems.push({ level: "warning", code: "locale", file: directory, message: `${locale} is not one of App Store Connect's language codes (en-US, ko, ja, de-DE, zh-Hans, ...); store upload cannot place it. Rename the folder.` });
+    if (locale && !storeLocale) problems.push({ level: "warning", code: "locale", file: directory2, message: `${locale} is not one of App Store Connect's language codes (en-US, ko, ja, de-DE, zh-Hans, ...); store upload cannot place it. Rename the folder.` });
     else if (storeLocale && storeLocale !== locale) notes.push(`${locale} is App Store Connect's ${storeLocale} (${STORE_LOCALES[storeLocale]}).`);
-    const names = (await readdir8(directory, { withFileTypes: true })).filter((entry) => entry.isFile() && visible(entry.name)).map((entry) => entry.name).sort(byName);
-    for (const name of names.filter((name2) => !IMAGE.test(extname3(name2)) && !VIDEO.test(extname3(name2)))) problems.push({ level: "warning", code: "not-an-image", file: join12(directory, name), message: "Skipped: App Store screenshots are .png, .jpg or .jpeg, and previews .mov, .m4v or .mp4." });
+    const names = (await readdir11(directory2, { withFileTypes: true })).filter((entry) => entry.isFile() && visible(entry.name)).map((entry) => entry.name).sort(byName);
+    for (const name of names.filter((name2) => !IMAGE.test(extname3(name2)) && !VIDEO.test(extname3(name2)))) problems.push({ level: "warning", code: "not-an-image", file: join17(directory2, name), message: "Skipped: App Store screenshots are .png, .jpg or .jpeg, and previews .mov, .m4v or .mp4." });
     const videos = [];
     for (const name of names.filter((name2) => VIDEO.test(extname3(name2)))) {
-      const file2 = join12(directory, name);
+      const file2 = join17(directory2, name);
       try {
-        const facts = await probeVideo(file2), bytes = (await stat5(file2)).size;
+        const facts = await probeVideo(file2), bytes = (await stat6(file2)).size;
         problems.push(...previewProblems(file2, facts, bytes));
         videos.push({
           file: file2,
@@ -25639,11 +27192,11 @@ async function inspectStoreFolder(options) {
       const members2 = videos.filter((video) => video.family === item.id).map(({ family: _family, ...video }) => video);
       if (!members2.length) continue;
       previews.push({ locale, storeLocale, family: item.id, label: item.label, files: members2 });
-      if (members2.length > MAX_PREVIEWS) problems.push({ level: "error", code: "preview-too-many", file: directory, message: `${members2.length} previews for ${item.label}; App Store Connect takes up to ${MAX_PREVIEWS} per size and language.` });
+      if (members2.length > MAX_PREVIEWS) problems.push({ level: "error", code: "preview-too-many", file: directory2, message: `${members2.length} previews for ${item.label}; App Store Connect takes up to ${MAX_PREVIEWS} per size and language.` });
     }
     const files2 = [];
     for (const name of names.filter((name2) => IMAGE.test(extname3(name2)))) {
-      const file2 = join12(directory, name);
+      const file2 = join17(directory2, name);
       let checked;
       try {
         checked = await inspect(file2);
@@ -25660,7 +27213,7 @@ async function inspectStoreFolder(options) {
     }
     if (!files2.length) {
       if (videos.length) notes.push(`${locale || "folder"}: previews only; the screenshots already on App Store Connect for this language stay as they are.`);
-      else problems.push({ level: "error", code: "empty", file: directory, message: "No screenshots or previews in this folder." });
+      else problems.push({ level: "error", code: "empty", file: directory2, message: "No screenshots or previews in this folder." });
       continue;
     }
     const seen = /* @__PURE__ */ new Map();
@@ -25674,8 +27227,8 @@ async function inspectStoreFolder(options) {
       if (!members2.length) continue;
       const orientations = new Set(members2.map((file2) => file2.width > file2.height ? "landscape" : "portrait"));
       sets.push({ locale, storeLocale, displayClass: item.id, label: item.label, orientation: orientations.size > 1 ? "mixed" : [...orientations][0], files: members2 });
-      if (members2.length > MAX_PER_SET) problems.push({ level: "error", code: "too-many", file: directory, message: `${members2.length} screenshots for ${item.label}; App Store Connect takes up to ${MAX_PER_SET} per size.` });
-      if (orientations.size > 1) problems.push({ level: "warning", code: "mixed-orientation", file: directory, message: `${item.label} mixes portrait and landscape screenshots.` });
+      if (members2.length > MAX_PER_SET) problems.push({ level: "error", code: "too-many", file: directory2, message: `${members2.length} screenshots for ${item.label}; App Store Connect takes up to ${MAX_PER_SET} per size.` });
+      if (orientations.size > 1) problems.push({ level: "warning", code: "mixed-orientation", file: directory2, message: `${item.label} mixes portrait and landscape screenshots.` });
     }
   }
   const locales = [...new Set(sets.map((set2) => set2.locale))];
@@ -25730,35 +27283,35 @@ function nearest(width, height) {
   return `Closest: ${best.size[0]}×${best.size[1]} (${best.item.label}). Export at that size rather than stretching.`;
 }
 async function withoutAlpha(file2) {
-  const image = sharp6(file2.file).removeAlpha();
+  const image = sharp9(file2.file).removeAlpha();
   return file2.format === "png" ? image.png().toBuffer() : image.jpeg({ quality: 95 }).toBuffer();
 }
 async function writeFixedCopies(folder, output2, sets, previews) {
   if (output2 === folder || output2.startsWith(folder + "/")) throw new Error("fix-folder-inside-source: write the copies to a new folder outside the one being checked");
-  await mkdir9(output2, { recursive: false });
+  await mkdir14(output2, { recursive: false });
   const written = [];
   for (const set2 of sets) for (const file2 of set2.files) {
-    const target2 = join12(output2, set2.locale, file2.name);
-    await mkdir9(join12(output2, set2.locale), { recursive: true });
-    if (file2.alpha === "opaque") await writeFile8(target2, await withoutAlpha(file2));
-    else await writeFile8(target2, await readFile7(file2.file));
+    const target2 = join17(output2, set2.locale, file2.name);
+    await mkdir14(join17(output2, set2.locale), { recursive: true });
+    if (file2.alpha === "opaque") await writeFile12(target2, await withoutAlpha(file2));
+    else await writeFile12(target2, await readFile10(file2.file));
     if (file2.alpha === "opaque") written.push(target2);
   }
   for (const set2 of previews) for (const file2 of set2.files) {
-    await mkdir9(join12(output2, set2.locale), { recursive: true });
-    await copyFile3(file2.file, join12(output2, set2.locale, file2.name));
+    await mkdir14(join17(output2, set2.locale), { recursive: true });
+    await copyFile3(file2.file, join17(output2, set2.locale, file2.name));
   }
   return { folder: output2, alphaRemoved: written.length, note: "Every screenshot and preview is copied; only screenshots with an opaque alpha channel changed. Transparent ones are left for the design to fix." };
 }
 
 // packages/cli/src/store-upload.ts
-import { createHash as createHash4 } from "node:crypto";
-import { open as open6, readFile as readFile9 } from "node:fs/promises";
+import { createHash as createHash6 } from "node:crypto";
+import { open as open6, readFile as readFile12 } from "node:fs/promises";
 import { extname as extname4 } from "node:path";
 
 // packages/cli/src/store-connect.ts
 import { createPrivateKey, sign } from "node:crypto";
-import { readFile as readFile8 } from "node:fs/promises";
+import { readFile as readFile11 } from "node:fs/promises";
 var API = "https://api.appstoreconnect.apple.com";
 var EDITABLE = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
 var StoreError = class extends Error {
@@ -25815,7 +27368,7 @@ var Connect = class {
         headers: { authorization: `Bearer ${this.bearer()}`, ...body === void 0 ? {} : { "content-type": "application/json" } }
       });
       if ((response.status === 429 || response.status >= 500) && attempt < 3) {
-        await sleep5(2e3 * (attempt + 1));
+        await sleep9(2e3 * (attempt + 1));
         continue;
       }
       if (response.status === 204) return null;
@@ -25848,11 +27401,11 @@ var Connect = class {
     return { data, included };
   }
 };
-var sleep5 = (ms) => new Promise((done) => setTimeout(done, ms));
+var sleep9 = (ms) => new Promise((done) => setTimeout(done, ms));
 async function readKey(keyFile) {
   let bytes;
   try {
-    bytes = await readFile8(keyFile);
+    bytes = await readFile11(keyFile);
   } catch {
     throw new Error(`key-unreadable: no file at ${keyFile}`);
   }
@@ -25865,8 +27418,8 @@ async function readKey(keyFile) {
 async function connectTo(options) {
   return new Connect(await readKey(options.keyFile), options.keyId, options.issuerId, origin());
 }
-async function findApp(connect, app) {
-  const found = /^\d+$/.test(app) ? await connect.one(`/v1/apps/${app}?${query({ "fields[apps]": ["name", "bundleId"] })}`) : (await connect.all(`/v1/apps?${query({ "filter[bundleId]": app, "fields[apps]": ["name", "bundleId"], limit: 50 })}`)).data.find((item) => item.attributes?.bundleId === app);
+async function findApp(connect2, app) {
+  const found = /^\d+$/.test(app) ? await connect2.one(`/v1/apps/${app}?${query({ "fields[apps]": ["name", "bundleId"] })}`) : (await connect2.all(`/v1/apps?${query({ "filter[bundleId]": app, "fields[apps]": ["name", "bundleId"], limit: 50 })}`)).data.find((item) => item.attributes?.bundleId === app);
   if (!found) throw new Error(`app-not-found: no app with bundle ID ${app} that this key can see`);
   return found;
 }
@@ -25930,10 +27483,10 @@ function previewGroupFor(ref, set2, screenshotGroups) {
   return { group, problems };
 }
 var referenceName = (file2) => `${file2.name} (${file2.sha256.slice(0, 12)})`;
-function timeCode(seconds, fps) {
-  const rate = Math.max(1, Math.round(fps)), whole = Math.floor(seconds), frame = Math.min(rate - 1, Math.round((seconds - whole) * rate));
+function timeCode(seconds2, fps) {
+  const rate = Math.max(1, Math.round(fps)), whole2 = Math.floor(seconds2), frame = Math.min(rate - 1, Math.round((seconds2 - whole2) * rate));
   const two = (value) => String(value).padStart(2, "0");
-  return `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}:${two(frame)}`;
+  return `${two(Math.floor(whole2 / 3600))}:${two(Math.floor(whole2 / 60) % 60)}:${two(whole2 % 60)}:${two(frame)}`;
 }
 async function uploadToStore(options) {
   const inspected = await inspectStoreFolder({ folder: options.folder, locale: options.locale });
@@ -25946,25 +27499,25 @@ async function uploadToStore(options) {
     const flat = await withoutAlpha(file2);
     contents.set(file2.file, flat);
     alphaRemoved.push(`${set2.locale}/${file2.name}`);
-    return { ...file2, alpha: "none", bytes: flat.length, sha256: createHash4("sha256").update(flat).digest("hex") };
+    return { ...file2, alpha: "none", bytes: flat.length, sha256: createHash6("sha256").update(flat).digest("hex") };
   }));
-  const connect = await connectTo(options);
-  const app = await findApp(connect, options.app);
-  const versions = (await connect.all(`/v1/apps/${app.id}/appStoreVersions?${query({ "filter[platform]": "IOS", "filter[appVersionState]": EDITABLE, "filter[versionString]": options.version, "fields[appStoreVersions]": ["versionString", "appVersionState", "platform"], limit: 50 })}`)).data;
+  const connect2 = await connectTo(options);
+  const app = await findApp(connect2, options.app);
+  const versions = (await connect2.all(`/v1/apps/${app.id}/appStoreVersions?${query({ "filter[platform]": "IOS", "filter[appVersionState]": EDITABLE, "filter[versionString]": options.version, "fields[appStoreVersions]": ["versionString", "appVersionState", "platform"], limit: 50 })}`)).data;
   if (!versions.length) throw new Error(`no-editable-version: ${app.attributes?.name ?? app.id} has no iOS version${options.version ? ` ${options.version}` : ""} that can be edited. Add the next version in App Store Connect first.`);
   if (versions.length > 1) throw new Error(`several-editable-versions: choose one with --version (${versions.map((item) => item.attributes?.versionString).join(", ")})`);
   const version2 = versions[0];
-  const localizations2 = (await connect.all(`/v1/appStoreVersions/${version2.id}/appStoreVersionLocalizations?${query({ "fields[appStoreVersionLocalizations]": ["locale"], limit: 200 })}`)).data;
+  const localizations2 = (await connect2.all(`/v1/appStoreVersions/${version2.id}/appStoreVersionLocalizations?${query({ "fields[appStoreVersionLocalizations]": ["locale"], limit: 200 })}`)).data;
   const localizationOf = (locale) => localizations2.find((item) => String(item.attributes?.locale).toLowerCase() === locale.toLowerCase());
-  const refData = (await connect.call("GET", `/v1/appAssetLibraryRefData?${query({ "fields[appAssetLibraryRefData]": ["features", "placementProfileGroups", "imageSpecs", ...inspected.previews.length ? ["videoSpecs"] : [], "placementTypes"] })}`)).data;
+  const refData = (await connect2.call("GET", `/v1/appAssetLibraryRefData?${query({ "fields[appAssetLibraryRefData]": ["features", "placementProfileGroups", "imageSpecs", ...inspected.previews.length ? ["videoSpecs"] : [], "placementTypes"] })}`)).data;
   const ref = (Array.isArray(refData) ? refData[0] : refData)?.attributes;
   if (!ref) throw new Error("reference-data-missing: App Store Connect returned no asset specifications");
-  const library = await connect.one(`/v1/apps/${app.id}/assetLibrary`);
+  const library = await connect2.one(`/v1/apps/${app.id}/assetLibrary`);
   const files2 = /* @__PURE__ */ new Map();
   for (const set2 of inspected.sets) for (const file2 of set2.files) if (!files2.has(file2.sha256)) files2.set(file2.sha256, file2);
   const assets = /* @__PURE__ */ new Map(), stillProcessing = /* @__PURE__ */ new Set();
   for (const file2 of files2.values()) {
-    const found = (await connect.all(`/v1/appAssetLibraries/${library.id}/images?${query({ "filter[referenceName]": referenceName(file2), "fields[appAssetLibraryImages]": ["referenceName", "fileSize", "state"], limit: 50 })}`)).data.find((item) => item.attributes?.referenceName === referenceName(file2) && item.attributes?.fileSize === file2.bytes && [...PROCESSED, ...PROCESSING].includes(item.attributes?.state));
+    const found = (await connect2.all(`/v1/appAssetLibraries/${library.id}/images?${query({ "filter[referenceName]": referenceName(file2), "fields[appAssetLibraryImages]": ["referenceName", "fileSize", "state"], limit: 50 })}`)).data.find((item) => item.attributes?.referenceName === referenceName(file2) && item.attributes?.fileSize === file2.bytes && [...PROCESSED, ...PROCESSING].includes(item.attributes?.state));
     if (found) assets.set(file2.sha256, found.id);
     if (found && PROCESSING.includes(found.attributes?.state)) stillProcessing.add(found.id);
   }
@@ -25972,7 +27525,7 @@ async function uploadToStore(options) {
   for (const set2 of inspected.previews) for (const file2 of set2.files) if (!videos.has(file2.sha256)) videos.set(file2.sha256, file2);
   const videoAssets = /* @__PURE__ */ new Map(), videosProcessing = /* @__PURE__ */ new Set();
   for (const file2 of videos.values()) {
-    const found = (await connect.all(`/v1/appAssetLibraries/${library.id}/videos?${query({ "filter[referenceName]": referenceName(file2), "fields[appAssetLibraryVideos]": ["referenceName", "fileSize", "state"], limit: 50 })}`)).data.find((item) => item.attributes?.referenceName === referenceName(file2) && item.attributes?.fileSize === file2.bytes && [...PROCESSED, ...PROCESSING].includes(item.attributes?.state));
+    const found = (await connect2.all(`/v1/appAssetLibraries/${library.id}/videos?${query({ "filter[referenceName]": referenceName(file2), "fields[appAssetLibraryVideos]": ["referenceName", "fileSize", "state"], limit: 50 })}`)).data.find((item) => item.attributes?.referenceName === referenceName(file2) && item.attributes?.fileSize === file2.bytes && [...PROCESSED, ...PROCESSING].includes(item.attributes?.state));
     if (found) videoAssets.set(file2.sha256, found.id);
     if (found && PROCESSING.includes(found.attributes?.state)) videosProcessing.add(found.id);
   }
@@ -25986,7 +27539,7 @@ async function uploadToStore(options) {
     const { group, problems: setProblems } = placementGroupFor(ref, set2);
     problems.push(...setProblems.map((problem) => `${set2.locale} ${set2.label}: ${problem}`));
     if (!group) continue;
-    const existing = await connect.all(`/v1/appStoreVersionLocalizations/${localization.id}/placements?${query({ "filter[placementType]": "APP_SCREENSHOT", "filter[placementGroup]": group, sort: "placementGroupPosition", include: "image", "fields[appAssetLibraryImages]": ["fileName", "referenceName"], limit: 50 })}`);
+    const existing = await connect2.all(`/v1/appStoreVersionLocalizations/${localization.id}/placements?${query({ "filter[placementType]": "APP_SCREENSHOT", "filter[placementGroup]": group, sort: "placementGroupPosition", include: "image", "fields[appAssetLibraryImages]": ["fileName", "referenceName"], limit: 50 })}`);
     const current = existing.data.map((placement) => {
       const image = placement.relationships?.image?.data?.id;
       const imageResource = existing.included.find((item) => item.type === "appAssetLibraryImages" && item.id === image);
@@ -26006,7 +27559,7 @@ async function uploadToStore(options) {
     const { group, problems: setProblems } = previewGroupFor(ref, set2, plan.filter((item) => item.set.locale === set2.locale).map((item) => item.group));
     problems.push(...setProblems.map((problem) => `${set2.locale} ${set2.label} previews: ${problem}`));
     if (!group) continue;
-    const existing = await connect.all(`/v1/appStoreVersionLocalizations/${localization.id}/placements?${query({ "filter[placementType]": "APP_PREVIEW", "filter[placementGroup]": group, sort: "placementGroupPosition", include: "video", "fields[appAssetLibraryVideos]": ["fileName", "referenceName"], limit: 50 })}`);
+    const existing = await connect2.all(`/v1/appStoreVersionLocalizations/${localization.id}/placements?${query({ "filter[placementType]": "APP_PREVIEW", "filter[placementGroup]": group, sort: "placementGroupPosition", include: "video", "fields[appAssetLibraryVideos]": ["fileName", "referenceName"], limit: 50 })}`);
     const current = existing.data.map((placement) => {
       const video = placement.relationships?.video?.data?.id;
       const videoResource = existing.included.find((item) => item.type === "appAssetLibraryVideos" && item.id === video);
@@ -26038,21 +27591,21 @@ async function uploadToStore(options) {
   const uploaded = [];
   for (const file2 of files2.values()) {
     if (assets.has(file2.sha256) || !plan.some((item) => item.action !== "unchanged" && item.set.files.includes(file2))) continue;
-    const reservation = (await connect.call("POST", "/v1/appAssetLibraryImages", { data: {
+    const reservation = (await connect2.call("POST", "/v1/appAssetLibraryImages", { data: {
       type: "appAssetLibraryImages",
       attributes: { fileName: file2.name, fileSize: file2.bytes, category: "APP_SCREENSHOTS_AND_PREVIEWS", referenceName: referenceName(file2) },
       relationships: { assetLibrary: { data: { type: "appAssetLibraries", id: library.id } } }
     } })).data;
-    const bytes = contents.get(file2.file) ?? await readFile9(file2.file);
+    const bytes = contents.get(file2.file) ?? await readFile12(file2.file);
     for (const operation of reservation.attributes?.uploadOperations ?? []) await sendPart(operation, async (offset, length) => new Uint8Array(bytes.subarray(offset, offset + length)));
-    await connect.call("PATCH", `/v1/appAssetLibraryImages/${reservation.id}`, { data: { type: "appAssetLibraryImages", id: reservation.id, attributes: { uploaded: true } } });
+    await connect2.call("PATCH", `/v1/appAssetLibraryImages/${reservation.id}`, { data: { type: "appAssetLibraryImages", id: reservation.id, attributes: { uploaded: true } } });
     assets.set(file2.sha256, reservation.id);
     uploaded.push(reservation.id);
   }
   const uploadedPreviews = [];
   for (const file2 of videos.values()) {
     if (videoAssets.has(file2.sha256) || !previewPlan.some((item) => item.action !== "unchanged" && item.set.files.includes(file2))) continue;
-    const reservation = (await connect.call("POST", "/v1/appAssetLibraryVideos", { data: {
+    const reservation = (await connect2.call("POST", "/v1/appAssetLibraryVideos", { data: {
       type: "appAssetLibraryVideos",
       attributes: {
         fileName: file2.name,
@@ -26074,7 +27627,7 @@ async function uploadToStore(options) {
     } finally {
       await handle.close();
     }
-    await connect.call("PATCH", `/v1/appAssetLibraryVideos/${reservation.id}`, { data: { type: "appAssetLibraryVideos", id: reservation.id, attributes: { uploaded: true } } });
+    await connect2.call("PATCH", `/v1/appAssetLibraryVideos/${reservation.id}`, { data: { type: "appAssetLibraryVideos", id: reservation.id, attributes: { uploaded: true } } });
     videoAssets.set(file2.sha256, reservation.id);
     uploadedPreviews.push(reservation.id);
   }
@@ -26082,14 +27635,14 @@ async function uploadToStore(options) {
   const waiting = /* @__PURE__ */ new Set([...uploaded, ...stillProcessing]);
   while (waiting.size) {
     for (const id of [...waiting]) {
-      const image = await connect.one(`/v1/appAssetLibraryImages/${id}?${query({ "fields[appAssetLibraryImages]": ["state", "stateDetails", "fileName"] })}`);
+      const image = await connect2.one(`/v1/appAssetLibraryImages/${id}?${query({ "fields[appAssetLibraryImages]": ["state", "stateDetails", "fileName"] })}`);
       const state = image.attributes?.state;
       if (PROCESSED.includes(state)) waiting.delete(id);
       else if (state === "FAILED" || state === "REJECTED") throw new Error(`processing-failed: App Store Connect could not process ${image.attributes?.fileName} (${JSON.stringify(image.attributes?.stateDetails ?? state)}). Nothing was placed; fix the file and run again.`);
     }
     if (!waiting.size) break;
     if (Date.now() > deadline) return { ok: false, applied: false, ...summary, uploaded: uploaded.length, message: "App Store Connect is still processing the uploads. Nothing was placed yet; run the same command again in a few minutes (uploaded pictures are reused)." };
-    await sleep5(3e3);
+    await sleep9(3e3);
   }
   const results = [];
   for (const item of plan) {
@@ -26097,17 +27650,17 @@ async function uploadToStore(options) {
       results.push({ locale: item.set.locale, placementGroup: item.group, action: "unchanged", count: item.current.length });
       continue;
     }
-    for (const entry of item.current) await connect.call("DELETE", `/v1/appAssetLibraryPlacements/${entry.placementId}`);
+    for (const entry of item.current) await connect2.call("DELETE", `/v1/appAssetLibraryPlacements/${entry.placementId}`);
     const placed = [];
     for (const file2 of item.set.files) {
-      const placement = (await connect.call("POST", "/v1/appAssetLibraryPlacements", { data: {
+      const placement = (await connect2.call("POST", "/v1/appAssetLibraryPlacements", { data: {
         type: "appAssetLibraryPlacements",
         attributes: { placementType: "APP_SCREENSHOT", placementGroup: item.group },
         relationships: { image: { data: { type: "appAssetLibraryImages", id: assets.get(file2.sha256) } }, appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: item.localizationId } } }
       } })).data;
       placed.push(placement.id);
     }
-    if (placed.length > 1) await connect.call("POST", "/v1/appAssetLibraryPlacementOrderingRequests", { data: {
+    if (placed.length > 1) await connect2.call("POST", "/v1/appAssetLibraryPlacementOrderingRequests", { data: {
       type: "appAssetLibraryPlacementOrderingRequests",
       attributes: { placementGroup: item.group },
       relationships: { orderedPlacements: { data: placed.map((id) => ({ type: "appAssetLibraryPlacements", id })) }, appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: item.localizationId } } }
@@ -26120,7 +27673,7 @@ async function uploadToStore(options) {
   const previewsWaiting = /* @__PURE__ */ new Set([...uploadedPreviews, ...videosProcessing]);
   while (previewsWaiting.size) {
     for (const id of [...previewsWaiting]) {
-      const video = await connect.one(`/v1/appAssetLibraryVideos/${id}?${query({ "fields[appAssetLibraryVideos]": ["state", "stateDetails", "fileName"] })}`);
+      const video = await connect2.one(`/v1/appAssetLibraryVideos/${id}?${query({ "fields[appAssetLibraryVideos]": ["state", "stateDetails", "fileName"] })}`);
       const state = video.attributes?.state;
       if (PROCESSED.includes(state)) previewsWaiting.delete(id);
       else if (state === "FAILED" || state === "REJECTED") return {
@@ -26143,7 +27696,7 @@ async function uploadToStore(options) {
       results,
       message: "Screenshots are in place. App Store Connect is still processing the previews (it can take a while); run the same command again later to place them. Uploaded previews are reused."
     };
-    await sleep5(5e3);
+    await sleep9(5e3);
   }
   const previewResults = [];
   for (const item of previewPlan) {
@@ -26151,17 +27704,17 @@ async function uploadToStore(options) {
       previewResults.push({ locale: item.set.locale, placementGroup: item.group, action: "unchanged", count: item.current.length });
       continue;
     }
-    for (const entry of item.current) await connect.call("DELETE", `/v1/appAssetLibraryPlacements/${entry.placementId}`);
+    for (const entry of item.current) await connect2.call("DELETE", `/v1/appAssetLibraryPlacements/${entry.placementId}`);
     const placed = [];
     for (const file2 of item.set.files) {
-      const placement = (await connect.call("POST", "/v1/appAssetLibraryPlacements", { data: {
+      const placement = (await connect2.call("POST", "/v1/appAssetLibraryPlacements", { data: {
         type: "appAssetLibraryPlacements",
         attributes: { placementType: "APP_PREVIEW", placementGroup: item.group },
         relationships: { video: { data: { type: "appAssetLibraryVideos", id: videoAssets.get(file2.sha256) } }, appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: item.localizationId } } }
       } })).data;
       placed.push(placement.id);
     }
-    if (placed.length > 1) await connect.call("POST", "/v1/appAssetLibraryPlacementOrderingRequests", { data: {
+    if (placed.length > 1) await connect2.call("POST", "/v1/appAssetLibraryPlacementOrderingRequests", { data: {
       type: "appAssetLibraryPlacementOrderingRequests",
       attributes: { placementGroup: item.group },
       relationships: { orderedPlacements: { data: placed.map((id) => ({ type: "appAssetLibraryPlacements", id })) }, appStoreVersionLocalization: { data: { type: "appStoreVersionLocalizations", id: item.localizationId } } }
@@ -26180,13 +27733,13 @@ async function sendPart(operation, read) {
     const response = await fetch(url2, { method: operation.method, headers, body: part });
     if (response.ok) return;
     if (attempt >= 2) throw new Error(`upload-part-failed: storage answered ${response.status}`);
-    await sleep5(1500 * (attempt + 1));
+    await sleep9(1500 * (attempt + 1));
   }
 }
 
 // packages/cli/src/store-text.ts
-import { mkdir as mkdir10, readdir as readdir9, readFile as readFile10, stat as stat6, writeFile as writeFile9 } from "node:fs/promises";
-import { join as join13, resolve as resolve9 } from "node:path";
+import { mkdir as mkdir15, readdir as readdir12, readFile as readFile13, stat as stat7, writeFile as writeFile13 } from "node:fs/promises";
+import { join as join18, resolve as resolve9 } from "node:path";
 var TEXT_FIELDS = [
   { file: "name.txt", key: "name", on: "appInfo", label: "Name", min: 2, max: 30 },
   { file: "subtitle.txt", key: "subtitle", on: "appInfo", label: "Subtitle", max: 30 },
@@ -26205,8 +27758,8 @@ var characters = (value) => [...value].length;
 var clean = (value) => String(value ?? "").replace(/\r\n?/g, "\n").trim();
 async function readTextFolder(options) {
   const folder = resolve9(options.folder);
-  if (!(await stat6(folder)).isDirectory()) throw new Error(`not-a-folder: ${folder}`);
-  const entries = (await readdir9(folder, { withFileTypes: true })).filter((entry) => !entry.name.startsWith("."));
+  if (!(await stat7(folder)).isDirectory()) throw new Error(`not-a-folder: ${folder}`);
+  const entries = (await readdir12(folder, { withFileTypes: true })).filter((entry) => !entry.name.startsWith("."));
   const subfolders = entries.filter((entry) => entry.isDirectory() && !NOT_LANGUAGES.includes(entry.name)).map((entry) => entry.name).sort();
   const problems = [], notes = [];
   for (const name of entries.filter((entry) => entry.isDirectory() && NOT_LANGUAGES.includes(entry.name)).map((entry) => entry.name)) notes.push(`${name}/ is not read: put each language's text in its own folder.`);
@@ -26215,26 +27768,26 @@ async function readTextFolder(options) {
     if (options.locale) throw new Error("locale-option-with-subfolders: --locale is for a folder that holds one language; here each subfolder is a language");
     const loose = entries.filter((entry) => entry.isFile() && entry.name.endsWith(".txt")).map((entry) => entry.name);
     if (loose.length) notes.push(`Not read (not text in a language): ${loose.join(", ")}.`);
-    places = subfolders.map((name) => ({ locale: name, directory: join13(folder, name) }));
+    places = subfolders.map((name) => ({ locale: name, directory: join18(folder, name) }));
   } else places = [{ locale: options.locale ?? "", directory: folder }];
   const languages = [];
-  for (const { locale, directory } of places) {
+  for (const { locale, directory: directory2 } of places) {
     const storeLocale = locale ? storeLocaleFor(locale) : null;
-    if (locale && !storeLocale) problems.push({ level: "warning", code: "locale", file: directory, message: `${locale} is not one of App Store Connect's language codes (en-US, ko, ja, de-DE, zh-Hans, ...); store text upload cannot place it. Rename the folder.` });
+    if (locale && !storeLocale) problems.push({ level: "warning", code: "locale", file: directory2, message: `${locale} is not one of App Store Connect's language codes (en-US, ko, ja, de-DE, zh-Hans, ...); store text upload cannot place it. Rename the folder.` });
     else if (storeLocale && storeLocale !== locale) notes.push(`${locale} is App Store Connect's ${storeLocale} (${STORE_LOCALES[storeLocale]}).`);
-    const names = (await readdir9(directory, { withFileTypes: true })).filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => entry.name);
+    const names = (await readdir12(directory2, { withFileTypes: true })).filter((entry) => entry.isFile() && !entry.name.startsWith(".")).map((entry) => entry.name);
     const values = {};
     for (const name of names) {
       const known = TEXT_FIELDS.find((item) => item.file === name);
       if (!known) {
-        if (name.endsWith(".txt")) problems.push({ level: "warning", code: "unknown-file", file: join13(directory, name), message: `Not read. The listing files are ${TEXT_FIELDS.map((item) => item.file).join(", ")}.` });
+        if (name.endsWith(".txt")) problems.push({ level: "warning", code: "unknown-file", file: join18(directory2, name), message: `Not read. The listing files are ${TEXT_FIELDS.map((item) => item.file).join(", ")}.` });
         continue;
       }
-      const value = clean(await readFile10(join13(directory, name), "utf8"));
+      const value = clean(await readFile13(join18(directory2, name), "utf8"));
       if (value) values[known.key] = value;
     }
-    if (!Object.keys(values).length) problems.push({ level: "error", code: "empty", file: directory, message: "No listing text in this folder." });
-    languages.push({ locale, storeLocale, directory, values });
+    if (!Object.keys(values).length) problems.push({ level: "error", code: "empty", file: directory2, message: "No listing text in this folder." });
+    languages.push({ locale, storeLocale, directory: directory2, values });
   }
   return { folder, languages, problems, notes };
 }
@@ -26246,7 +27799,7 @@ function checkTextLanguages(languages) {
   const problems = [];
   for (const language of languages) {
     const english = (language.storeLocale ?? language.locale).toLowerCase().startsWith("en");
-    const at = (key) => join13(language.directory, field(key).file);
+    const at = (key) => join18(language.directory, field(key).file);
     for (const [key, value] of Object.entries(language.values)) {
       const item = field(key), length = characters(value);
       if (item.max && length > item.max) problems.push({ level: "error", code: "too-long", file: at(key), message: `${item.label} is ${length} characters; App Store Connect takes up to ${item.max}.` });
@@ -26283,7 +27836,7 @@ function checkTextLanguages(languages) {
       if (/\s,|,\s/.test(keywords)) problems.push({ level: "warning", code: "keyword-spaces", file: file2, message: "Spaces next to commas use up the 100; separate keywords with commas only (spaces inside a phrase are fine)." });
       const terms = keywords.split(",").map((term) => term.trim());
       if (terms.some((term) => !term)) problems.push({ level: "warning", code: "keyword-empty", file: file2, message: "An empty keyword between two commas." });
-      const named = /* @__PURE__ */ new Set([...words(language.values.name ?? ""), ...words(language.values.subtitle ?? "")]);
+      const named2 = /* @__PURE__ */ new Set([...words(language.values.name ?? ""), ...words(language.values.subtitle ?? "")]);
       const title = `${language.values.name ?? ""} ${language.values.subtitle ?? ""}`.toLowerCase();
       const seen = /* @__PURE__ */ new Set();
       for (const term of terms.filter(Boolean)) {
@@ -26291,7 +27844,7 @@ function checkTextLanguages(languages) {
         if (seen.has(lower)) problems.push({ level: "warning", code: "keyword-duplicate", file: file2, message: `"${term}" is listed twice.` });
         seen.add(lower);
         if (characters(term) <= 2 && !SYLLABIC.test(term)) problems.push({ level: "warning", code: "keyword-short", file: file2, message: `"${term}": App Store Connect Help asks for keywords longer than two characters.` });
-        const inTitle = words(term).length && words(term).every((word) => named.has(word));
+        const inTitle = words(term).length && words(term).every((word) => named2.has(word));
         if (inTitle || SYLLABIC.test(term) && title.includes(lower)) problems.push({
           level: "warning",
           code: "keyword-in-name",
@@ -26335,42 +27888,42 @@ async function checkText(options) {
     notes: read.notes
   };
 }
-async function target(connect, app, options) {
-  const versions = (await connect.all(`/v1/apps/${app.id}/appStoreVersions?${query({ "filter[platform]": "IOS", "filter[versionString]": options.version, "fields[appStoreVersions]": ["versionString", "appVersionState"], limit: 200 })}`)).data;
+async function target(connect2, app, options) {
+  const versions = (await connect2.all(`/v1/apps/${app.id}/appStoreVersions?${query({ "filter[platform]": "IOS", "filter[versionString]": options.version, "fields[appStoreVersions]": ["versionString", "appVersionState"], limit: 200 })}`)).data;
   const wanted = versions.filter((item) => (options.live ? LIVE : EDITABLE).includes(item.attributes?.appVersionState));
   if (!wanted.length) throw new Error(options.live ? `no-live-version: ${app.attributes?.name ?? app.id} has no iOS version on the App Store${options.version ? ` numbered ${options.version}` : ""}.` : `no-editable-version: ${app.attributes?.name ?? app.id} has no iOS version${options.version ? ` ${options.version}` : ""} in preparation. Add the next version in App Store Connect first; promotional text alone can change on the live page with --live.`);
   if (wanted.length > 1) throw new Error(`several-versions: choose one with --version (${wanted.map((item) => item.attributes?.versionString).join(", ")})`);
-  const infos = (await connect.all(`/v1/apps/${app.id}/appInfos?${query({ "fields[appInfos]": ["state", "appStoreState"], limit: 50 })}`)).data;
+  const infos = (await connect2.all(`/v1/apps/${app.id}/appInfos?${query({ "fields[appInfos]": ["state", "appStoreState"], limit: 50 })}`)).data;
   const stateOf = (item) => item.attributes?.state ?? item.attributes?.appStoreState;
   const appInfo = infos.find((item) => (options.live ? LIVE : EDITABLE).includes(stateOf(item)));
   return { version: wanted[0], appInfo, versions };
 }
-async function localizations(connect, chosen) {
-  const version2 = (await connect.all(`/v1/appStoreVersions/${chosen.version.id}/appStoreVersionLocalizations?${query({ limit: 200 })}`)).data;
-  const appInfo = chosen.appInfo ? (await connect.all(`/v1/appInfos/${chosen.appInfo.id}/appInfoLocalizations?${query({ limit: 200 })}`)).data : [];
+async function localizations(connect2, chosen) {
+  const version2 = (await connect2.all(`/v1/appStoreVersions/${chosen.version.id}/appStoreVersionLocalizations?${query({ limit: 200 })}`)).data;
+  const appInfo = chosen.appInfo ? (await connect2.all(`/v1/appInfos/${chosen.appInfo.id}/appInfoLocalizations?${query({ limit: 200 })}`)).data : [];
   return { version: version2, appInfo };
 }
 var byLocale = (list, locale) => list.find((item) => String(item.attributes?.locale).toLowerCase() === locale.toLowerCase());
 async function pullText(options) {
   const folder = resolve9(options.folder);
-  const connect = await connectTo(options);
-  const app = await findApp(connect, options.app);
-  const chosen = await target(connect, app, options);
-  const found = await localizations(connect, chosen);
+  const connect2 = await connectTo(options);
+  const app = await findApp(connect2, options.app);
+  const chosen = await target(connect2, app, options);
+  const found = await localizations(connect2, chosen);
   try {
-    await mkdir10(folder);
+    await mkdir15(folder);
   } catch {
     throw new Error(`folder-exists: ${folder} exists or cannot be made; name a new folder`);
   }
   const locales = [...new Set([...found.version, ...found.appInfo].map((item) => String(item.attributes?.locale)))].sort();
   const written = [];
   for (const locale of locales) {
-    await mkdir10(join13(folder, locale));
+    await mkdir15(join18(folder, locale));
     const files2 = [];
     for (const item of TEXT_FIELDS) {
       const value = clean(byLocale(item.on === "version" ? found.version : found.appInfo, locale)?.attributes?.[item.key]);
       if (!value) continue;
-      await writeFile9(join13(folder, locale, item.file), value + "\n");
+      await writeFile13(join18(folder, locale, item.file), value + "\n");
       files2.push(item.file);
     }
     written.push({ locale, files: files2 });
@@ -26394,10 +27947,10 @@ async function uploadText(options) {
   if (read.languages.some((language) => !language.locale)) throw new Error("locale-required: name the language with --locale (en-US, ko, de-DE, ...) or put each language's files in a folder named after its App Store locale");
   if (options.live && read.languages.some((language) => Object.keys(language.values).some((key) => key !== "promotionalText")))
     throw new Error("live-promotional-text-only: on the live App Store page only the promotional text can change; the other fields change with a new version (run without --live)");
-  const connect = await connectTo(options);
-  const app = await findApp(connect, options.app);
-  const chosen = await target(connect, app, options);
-  const found = await localizations(connect, chosen);
+  const connect2 = await connectTo(options);
+  const app = await findApp(connect2, options.app);
+  const chosen = await target(connect2, app, options);
+  const found = await localizations(connect2, chosen);
   const firstVersion = !options.live && chosen.versions.length === 1;
   const plan = [], problems = [], skipped = [];
   for (const language of read.languages) {
@@ -26448,16 +28001,16 @@ async function uploadText(options) {
     const pick2 = (on) => Object.fromEntries(item.changes.filter((change) => field(change.key).on === on).map((change) => [change.key, item.language.values[change.key]]));
     const info = pick2("appInfo"), version2 = pick2("version");
     if (Object.keys(info).length) {
-      if (item.infoLocalization) await connect.call("PATCH", `/v1/appInfoLocalizations/${item.infoLocalization.id}`, { data: { type: "appInfoLocalizations", id: item.infoLocalization.id, attributes: info } });
-      else await connect.call("POST", "/v1/appInfoLocalizations", { data: {
+      if (item.infoLocalization) await connect2.call("PATCH", `/v1/appInfoLocalizations/${item.infoLocalization.id}`, { data: { type: "appInfoLocalizations", id: item.infoLocalization.id, attributes: info } });
+      else await connect2.call("POST", "/v1/appInfoLocalizations", { data: {
         type: "appInfoLocalizations",
         attributes: { locale: item.language.storeLocale, ...info },
         relationships: { appInfo: { data: { type: "appInfos", id: chosen.appInfo.id } } }
       } });
     }
     if (Object.keys(version2).length || !item.versionLocalization) {
-      if (item.versionLocalization) await connect.call("PATCH", `/v1/appStoreVersionLocalizations/${item.versionLocalization.id}`, { data: { type: "appStoreVersionLocalizations", id: item.versionLocalization.id, attributes: version2 } });
-      else await connect.call("POST", "/v1/appStoreVersionLocalizations", { data: {
+      if (item.versionLocalization) await connect2.call("PATCH", `/v1/appStoreVersionLocalizations/${item.versionLocalization.id}`, { data: { type: "appStoreVersionLocalizations", id: item.versionLocalization.id, attributes: version2 } });
+      else await connect2.call("POST", "/v1/appStoreVersionLocalizations", { data: {
         type: "appStoreVersionLocalizations",
         attributes: { locale: item.language.storeLocale, ...version2 },
         relationships: { appStoreVersion: { data: { type: "appStoreVersions", id: chosen.version.id } } }
@@ -26482,16 +28035,21 @@ var help = `Crescreendo CLI: crescreendo <command> (node <plugin folder>/cli/dis
   unpack <archive.zip> <new-workspace>
   upload <workspace> --prepared <prepare-upload-response.json> --origin <app-origin>
   keyframes <recording> <new-directory> [--rotate 90] [--limit 24] [--run <run.json>]
-  sim launch --app <bundle-id> --flow <flow.json> [--device <udid>] [--language en --locale en_US]
-             [--orientation portrait|landscapeLeft|landscapeRight] [--allow microphone,photos]
+  sim start [--device <udid>] [--name <app>] [--no-live]   Boot the Simulator or Android emulator and start the app runner, while the app still builds.
+             It opens the editor in the user's browser, which shows the Simulator while you work in it (--no-live: not).
+  sim launch --app <bundle-id or application-id> --flow <flow.json> [--device <udid>] [--language en --locale en_US]
+             [--orientation portrait|landscapeLeft|landscapeRight] [--allow microphone,photos | --allow CAMERA,POST_NOTIFICATIONS]
              [--arg=-flag]... [--setup <folder> --setup-notes <text>]
   sim look [--flow <flow.json> | --app <bundle-id>] [--shot <file.png>]
   sim tap (--label <text> | --contains <text> | --id <identifier> | --point x,y) --flow <flow.json>
   sim long-press (--label <text> | --contains <text> | --id <identifier> | --point x,y) [--seconds 1] --flow <flow.json>
   sim swipe --from x,y --to x,y [--seconds 0.05] --flow <flow.json>
   sim type --text <text> --flow <flow.json>
-  sim home --flow <flow.json> | sim open-url <url> --flow <flow.json> | sim wait <seconds> --flow <flow.json>
+  sim home --flow <flow.json> | sim back --flow <flow.json> (Android) | sim open-url <url> --flow <flow.json> | sim wait <seconds> --flow <flow.json>
       Every sim action also takes [--note <what the screen now shows>] [--show] [--rest <seconds>].
+  sim section <what the user does or gets there> --best <step>[,<step>] [--to <step>] --flow <flow.json>
+  sim live <editorUrl>   Take that page to the saved set, or give the url to open when the user has closed it.
+  sim live <appOrigin> [--device <udid>]   The url of that page, when the user wants it back.
   sim stop [--device <udid>]
   flow check <flow.json>
   flow run <flow.json> [--device <udid>] [--take <new-directory>] [--language de --locale de_DE] [--texts <texts.json>]
@@ -26514,13 +28072,15 @@ keyframes proposes stills from a screen recording (resting screens, then distinc
 motion) with a numbered contact sheet; it does not choose. Look at the sheet and recommend.
 With the take's run.json (read from beside the recording), each still names the step that led to it,
 every --show step keeps a still (its lossless screenshot), and landscape takes are turned upright.
-sim drives the user's app in a Simulator through Crescreendo's app runner (an Xcode UI test, built on
-first use). Points are x,y in points as \`sim look\` lists them. Each sim action gives the app up to 10 s
+sim drives the user's app in an iOS Simulator (an Xcode UI test, built on first use) or an Android emulator
+(Android Studio's, on a Mac, Windows or Linux; its --device is the name \`emulator -list-avds\` gives). Points are x,y in points as \`sim look\` lists them. Each sim action gives the app up to 10 s
 to change the screen (a system sheet such as the photo picker can take seconds), waits until it settles
 and adds a step to the flow file; failed actions add nothing. It returns the screen's elements and a
 screenshot; a "notice" says when the element list cannot describe the screen: then act from the
 screenshot with --point. sim type is refused when no field has keyboard focus or the text did not show
 up in it. Never type passwords or secrets.
+sim section names the part of the walk that is over: the steps since the last section (\`unnamedSince\`), or
+up to --to. keyframes puts the names on the take, and stops while a step of it is in no section.
 When part of a label changes between runs (a date, a count), tap with --contains <the part that stays>.
 The first sim launch of a flow keeps the app's data as it is in <flow name>-start/ beside the flow, unless
 --setup gives sample data; every launch of the flow puts it back, so every run starts as the walk did.
@@ -26592,9 +28152,12 @@ var optionsByCommand = {
     to: { type: "string" },
     seconds: { type: "string" },
     text: { type: "string" },
-    shot: { type: "string" }
+    shot: { type: "string" },
+    name: { type: "string" },
+    best: { type: "string" },
+    "no-live": { type: "boolean" }
   },
-  flow: { device: { type: "string" }, take: { type: "string" }, language: { type: "string" }, locale: { type: "string" } },
+  flow: { device: { type: "string" }, take: { type: "string" }, language: { type: "string" }, locale: { type: "string" }, texts: { type: "string" } },
   record: { device: { type: "string" } },
   store: {
     locale: { type: "string" },
@@ -26615,7 +28178,7 @@ var optionsByCommand = {
 };
 async function readJson(path2) {
   const file2 = resolve10(path2);
-  return JSON.parse((await readProjectFile(dirname8(file2), basename4(file2))).toString("utf8"));
+  return JSON.parse((await readProjectFile(dirname9(file2), basename4(file2))).toString("utf8"));
 }
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -26653,12 +28216,15 @@ ${help}`);
   } else if (command === "pack" && p.length === 2) result = await packProject(resolve10(p[0]), resolve10(p[1]));
   else if (command === "unpack" && p.length === 2) result = await unpackProject(resolve10(p[0]), resolve10(p[1]));
   else if (command === "upload" && p.length === 1 && value("prepared") && value("origin")) {
-    result = await uploadCloudResource({ directory: resolve10(p[0]), prepared: await readJson(value("prepared")), appOrigin: value("origin") });
+    const prepared = await readJson(value("prepared"));
+    result = await uploadCloudResource({ directory: resolve10(p[0]), prepared, appOrigin: value("origin") });
+    if (prepared.resource.kind === "image") await tellUpload(resolve10(p[0], prepared.resource.path), prepared.resource.sha256);
+    result = { ...result, ...await userToo(await workedOn(resolve10(p[0]))) };
   } else if (command === "keyframes" && p.length === 2) {
     const number4 = (key) => value(key) === void 0 ? void 0 : Number(value(key));
     result = await extractKeyframes({ video: p[0], directory: p[1], rotate: number4("rotate"), limit: number4("limit"), run: value("run") });
   } else if (command === "sim" && p.length >= 1) {
-    result = await sim(p[0], p.slice(1), value, values.show === true, values.arg);
+    result = await sim(p[0], p.slice(1), value, flag("show"), values.arg, !flag("no-live"));
   } else if (command === "flow" && p[0] === "check" && p.length === 2) {
     const flow = await readFlow(resolve10(p[1]));
     result = { ok: true, app: flow.app, device: flow.device, language: flow.language, steps: flow.steps.length };
@@ -26694,7 +28260,17 @@ ${help}`);
 ${help}`);
   console.log(JSON.stringify(result, null, 2));
 }
-async function sim(action, rest, value, show, args) {
+async function userToo(udids) {
+  for (const udid of udids) {
+    const told = { ...await userTurns(udid).then((user) => user && { user }), ...await userAside(udid) };
+    if (Object.keys(told).length) return told;
+  }
+  return {};
+}
+async function* userMessages() {
+  for await (const line of createInterface({ input: process.stdin })) if (line) yield JSON.parse(line);
+}
+async function sim(action, rest, value, show, args, watched) {
   const number4 = (key) => {
     const text = value(key);
     if (text === void 0) return void 0;
@@ -26719,7 +28295,8 @@ async function sim(action, rest, value, show, args) {
       args,
       setup: value("setup"),
       setupNotes: value("setup-notes"),
-      orientation: value("orientation")
+      orientation: value("orientation"),
+      watched
     });
   }
   if (action === "look" && !rest.length) return simLook({ device: value("device"), flow, app: value("app"), shot: value("shot") });
@@ -26729,8 +28306,13 @@ async function sim(action, rest, value, show, args) {
   if (action === "swipe" && !rest.length) return simSwipe({ ...step, flow: needFlow(), from: value("from"), to: value("to"), seconds: number4("seconds") });
   if (action === "type" && !rest.length) return simType({ ...step, flow: needFlow(), text: value("text") });
   if (action === "home" && !rest.length) return simHome({ ...step, flow: needFlow() });
+  if (action === "back" && !rest.length) return simBack({ ...step, flow: needFlow() });
   if (action === "open-url" && rest.length === 1) return simOpenUrl({ ...step, flow: needFlow(), url: rest[0] });
   if (action === "wait" && rest.length === 1) return simWait({ ...step, flow: needFlow(), seconds: Number(rest[0]) });
+  if (action === "section" && rest.length === 1) return simSection({ flow: needFlow(), name: rest[0], best: value("best"), to: value("to") });
+  if (action === "live" && rest.length === 1) return { ...await simLive({ address: rest[0], device: value("device"), name: value("name") }), ...await userToo(value("device") ? [(await resolveDevice(value("device"))).udid] : await workedOn()) };
+  if (action === "user" && !rest.length) return keepUserWalk(await resolveDevice(value("device")), userMessages(), (answer) => console.log(JSON.stringify(answer)));
+  if (action === "start" && !rest.length) return simStart({ device: value("device"), watched, name: value("name") });
   if (action === "stop" && !rest.length) return simStop({ device: value("device") });
   throw new Error(`invalid-arguments
 ${help}`);

@@ -3,7 +3,7 @@
   "name": "crescreendo",
   "displayName": "Crescreendo",
   "description": "Design a new App Store screenshot set from your iOS app or captures, then localize it. Edit layers and render PNGs in Crescreendo.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "logo": "plugins/crescreendo/assets/logo.png",
   "skills": ["./plugins/crescreendo/skills"],
   "suggestedPrompts": [

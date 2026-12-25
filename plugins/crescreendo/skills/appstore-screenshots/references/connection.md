@@ -64,18 +64,11 @@ host's MCP settings with the URL above. Node.js 20.19+ and the host's CLI are re
 - If the tools are just absent in the current conversation, refresh or start a new
   conversation before creating another connection.
 
-The connection approval belongs to the user. In the guest flow, it appears over the
-real empty editor and grants access only to this temporary work. No account login is
-required. Account connections can still select their existing apps separately. Installing
-the skill does not imply consent. Never paste cookies, tokens or callback codes into chat,
-and do not inspect host credential storage.
+The connection approval belongs to the user, who signs in to their Crescreendo account and
+chooses what the connection may use. Installing the skill does not imply consent. Never
+paste cookies, tokens or callback codes into chat, and do not inspect host credential
+storage.
 
 Confirm `get_capabilities` actually succeeds before starting long work. If a host needs
 a new conversation, carry the user's request and the files or links they supplied into
 your handoff. Do not describe settings registration as a successful tool call.
-
-The guest editor opens as part of first connection, before the document exists. OAuth
-uses one callback popup while that tab stays open. If the popup is blocked, complete the
-host's standard callback in that tab, then reopen `get_capabilities.editorUrl` in the same
-browser. Reuse that editor when `create_draft` attaches its first document. Never assume
-another browser has the guest cookie. Plugin installation alone does not open an editor.

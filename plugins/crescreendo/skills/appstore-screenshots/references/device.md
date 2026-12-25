@@ -2,32 +2,19 @@
 
 ## Compose the pose
 
-Choose a view that suits the whole composition. Scale, rotation, thickness, material
-and light can work together. Give text and imagery room to respond to that choice.
-A single glance might follow a diagonal across several screens, settle on a carefully
-framed detail, or take in a still, quiet view.
-
-For depth, consider what projects in front and what remains visible behind. A rim
-can pass over quiet space or reveal a change of state. Follow shadows and corners
-to catch accidental tangencies or hidden labels. Shared viewpoints and light can
-make several devices feel like they occupy one space. For tight cuts you can
-[measure available movement](project.md#check-the-joins).
+What should feel closest? In the [sketches](project.md#explore-one-idea),
+try changing the relationship between the viewer and the subject. A direct
+view can emphasise one action. A close crop can turn a detail into the hero.
+For several screens, a [shared surface](project.md#build-a-shared-scene)
+can align them, or [one camera](project.md#compare-camera-views) can bring
+one forward and let others recede. Adjust the camera, devices, lettering
+and artwork together. Stay frontal when reading the screen matters more than
+the energy or depth a turn would bring.
 
 ## Compare the finished poses
 
-Follow the silhouettes of phones, cards and UI details together. Alternating
-directions can repeat the same gesture. Where does the slope take your eye?
-
-In a copy, [level the subject](project.md#compare-rotations) with its attached
-parts. Compare the same crop and scale in context. A turn might reveal the
-cards behind the front one, link two scenes or give a moment energy. Weigh
-that gain against slanted text, tight edges and competing directions. A tilt
-that helps a stack may do little for a single card later in the set.
-
-If the change creates a collision, the original layout depended on the angle.
-Give the alternative a fair placement before deciding. View each side of a
-shared scene alone as well as together. Preserve the stronger composition,
-including any expressive angle that makes it work.
+Check [the rendered result](#check-the-actual-result). If unsure what a turn adds,
+[level a copy](project.md#compare-rotations) and compare both at listing size.
 
 ## Read the outline
 
@@ -60,6 +47,12 @@ their own geometry. Inspect screen cuts and joins again in the saved render.
 
 ## Choose the surface and pose independently
 
+Decide what the device is made of along with the world around it. Compare a few
+bodies in the scene, including no body at all, before keeping the default. When the
+idea needs one the editor lacks, draw the rim as [art](pictures.md#draw-editable-illustrations)
+around a `flat` surface with no bezel, or bring a GLB you may use as a project model.
+Its front faces -Z and the display's material is named `Screen`.
+
 Use the connected document schema and `search_assets` with kind `model`. Start from a matching
 MOCKUP layer. If the name returns nothing, try the device ID, a shorter term or the unfiltered
 model list. A study helper with fewer controls cannot establish what the editor supports.
@@ -82,9 +75,8 @@ scene. Change the editable layer, keeping the screenshot bound and undistorted.
 
 ## Check the actual result
 
-- Inspect the silhouette, legibility of the far side, reflections, overlaps,
-  apparent thickness and any neighbouring images.
-  Losing the key control is a reason to try a different angle, scale or view.
+- Inspect the silhouette, reflections, overlaps, apparent thickness and
+  neighbouring images. Check a specific control if the story relies on it.
 - Inspect cutouts in the source. On iPhone, choose `device.cutout` deliberately. A capture
   with its own island may need `"none"`. Check the status bar, corners and home indicator.
   Trace both inner and outer corners at source resolution, especially after adding relief.

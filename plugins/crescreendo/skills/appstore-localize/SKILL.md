@@ -63,8 +63,8 @@ the captions then name what the screens show in that language.
   can still show its screens in the original language. When the screens are not in that
   language, keep the original screens and say so.
 - An app that translates in its own code (often Flutter and React Native) may list no
-  language. Launch it in the language (`sim launch` with `--language` and `--locale` on a new
-  flow) and look.
+  language. Launch it in the language (`sim launch` with `--language`, `--locale` and `--no-live` on
+  a new flow) and look.
 
 Upload each screen as a new image resource with its own ID (for example `home-ko`), point
 that language's screen layers and `assets` entries at it, and list the language's screens in

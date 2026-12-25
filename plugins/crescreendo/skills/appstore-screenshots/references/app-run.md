@@ -1,6 +1,6 @@
 # Running the user's app
 
-How to build the user's app, use it in the iOS Simulator through Crescreendo's app runner,
+How to build the user's app, use it in the iOS Simulator or an Android emulator through Crescreendo's app runner,
 record it and keep the walk as a flow that runs again in another language, on another device
 or after an app update. Use the stills as candidates for the set.
 
@@ -36,18 +36,19 @@ State what you could verify in this build and what remains uncertain.
 
 ## Before you start
 
-- The simulator workflow needs a Mac with Xcode, the iOS Simulator and a host
-  that runs shell commands. Where unavailable, state that limit and use the
+- This needs a host that runs shell commands, and a Mac with Xcode for iOS or, on any computer,
+  the Android SDK with an emulator. Where unavailable, state that limit and use the
   [supplied material](art-direction.md#work-with-partial-evidence).
 - The tools ship inside the Crescreendo plugin, two folders above this skill's folder. The
   command is `node <plugin folder>/cli/dist/crescreendo.mjs`, written `crescreendo` below.
   Write that full command each time: a shell variable holding it does not run in zsh.
-- Find the app in the user's repository (Xcode project or workspace and scheme, or the
+- Find the app in the user's repository (Xcode project or workspace and scheme, Gradle project, or the
   React Native, Flutter or Expo project). Ask only when several apps fit.
 - Use the set's working folder (outside the repository): the flow file, sample data and take
   folders all go in it, and uploads are sent from it.
-- The first `sim` or `flow` command builds Crescreendo's app runner (an Xcode UI test project
-  inside the tools) for this Xcode, which takes about a minute; later commands reuse it. If it
+- For iOS, the first `sim` or `flow` command builds Crescreendo's app runner (an Xcode UI test project
+  inside the tools) for this Xcode, which takes about a minute; later commands reuse it. A new
+  simulator then takes minutes to start it, so [start it early](#1-build-and-install). If it
   does not build, tell the user what failed. You can still record (`record start`/`record stop`)
   while the user uses the app in the Simulator window, or while you use the host's own
   Simulator tools if it has them. That take has no flow.
@@ -56,12 +57,20 @@ State what you could verify in this build and what remains uncertain.
 
 - Use the requested device. For a new iPhone run, select a suitable simulator with
   `xcrun simctl list devices available` and boot it with `xcrun simctl boot <udid>`
-  if needed. Keep each device's take separate. Pass `--device <udid>` on each run.
+  if needed. For Android, the `<udid>` below is a name from `emulator -list-avds`, and `sim start`
+  boots it. Keep each device's take separate. Pass `--device <udid>` on each run.
   Prefer a dedicated test simulator for sample data and replays. Preserve existing sessions.
+- Once the device is chosen, run `crescreendo sim start --device <udid> --name <app>` and the app's
+  build side by side in the background. `sim launch` waits for the runner if it is still starting.
+  For iOS, the user's browser opens and shows them the app as you use it. They can press **Take over**
+  there and use it themselves: your next command waits, then tells you what they did in `user`.
+  If they close it, carry on.
+  Meanwhile [design the slides](project.md#explore-one-idea).
 
 - Build for the Simulator with the project's own tooling, for example
   `xcodebuild -scheme <scheme> -destination 'platform=iOS Simulator,id=<udid>' -derivedDataPath <working-folder>/build build`,
-  or the framework's iOS Simulator build. Keep build output out of the repository, except a
+  the framework's iOS Simulator build, or a debug APK (`./gradlew assembleDebug`): only a debug
+  build's data can be read, set or put back. Keep build output out of the repository, except a
   build folder the project already ignores (Flutter's `build/`). A build that runs CocoaPods
   (`pod install`, as Flutter and React Native iOS builds do) can change tracked project files
   and add `Podfile.lock`. Build in a copy if those changes are outside the request.
@@ -81,11 +90,13 @@ State what you could verify in this build and what remains uncertain.
 - A Simulator build of a Flutter or React Native app is a debug build. Overflow stripes,
   red error screens and debug banners in it are the app's own errors: tell the user what
   and where, and never offer a still that shows one.
-- Install: `xcrun simctl install <udid> <path/App.app>`. `sim launch` starts it.
+- Install: `xcrun simctl install <udid> <path/App.app>` or, with the emulator's serial,
+  `adb -s <serial> install <path/app.apk>`. `sim launch` starts it.
 - Explore relevant signed-in states when accessible. Use a separate simulator for
   first launch and preserve existing logins. If a missing state
   matters, try an available demo or supplied capture. Ask the user for the smallest
-  remaining step, such as signing in locally. Never type a password or secret.
+  remaining step, such as signing in, which they can do under **Take over** or in the emulator's window. Never type a
+  password or secret.
 
 ## 2. Choose how it starts
 
@@ -110,7 +121,7 @@ These are fixed by the first `sim launch` of a flow and used by every run of it.
     every launch of the flow puts it back. A run then starts as the walk did, even after the walk
     added items or moved a setting. That folder is not uploaded either.
   - The folder stands for the container itself: put files under `Documents/`, `Library/` and
-    so on, as the app keeps them.
+    so on (`files/`, `shared_prefs/` on Android), as the app keeps them.
   - Each top-level folder in it replaces the app's folder of the same name, with everything the
     app had there. Use a fresh test device if the installed app contains data to preserve.
   - The container moves when the app is installed again, so data that stores absolute paths
@@ -123,6 +134,7 @@ These are fixed by the first `sim launch` of a flow and used by every run of it.
 - **Permissions.** Only grant access required and authorised for the task. Options include
   `--allow microphone,photos`, from calendar, contacts-limited, contacts, location,
   location-always, photos-add, photos, media-library, microphone, motion, reminders and siri.
+  On Android, name the permission: `--allow RECORD_AUDIO`.
 - **Sound:** the Simulator plays the app's sound on the Mac's speakers. If the app keeps a
   sound setting in user defaults, override it for these runs with a launch argument and leave
   the saved setting alone: `--arg=-<key> --arg=NO` for the key you find in the app's code.
@@ -154,22 +166,25 @@ crescreendo sim launch --app <bundle-id> --flow <working-folder>/flow.json --dev
     keeps the texts beside the element and a picture of it, so a run can find it again.
   - Tap the control itself. In some apps a control's caption is a separate `text` element
     next to it; `--label` with that caption taps the text, not the control.
-  - `sim long-press`, `sim swipe --from x,y --to x,y`, `sim type --text <text>`, `sim home`,
+  - `sim long-press`, `sim swipe --from x,y --to x,y`, `sim type --text <text>`, `sim home`, `sim back` (Android),
     `sim open-url <url>`, `sim wait <seconds>`.
 - Each action gives the app up to 10 seconds to change the screen: a sheet another process draws
   (the system photo picker) can take a few seconds to come. `screen.changed` false means nothing
   changed in that time.
-- A `notice` in a result means the element list cannot describe the screen: the list is empty
+- A `notice` in a result says what the element list cannot. When the system is asking something over the
+  app, answer that first. Otherwise act from the screenshot with `--point`: the list is empty
   (another process draws the screen, or it is still loading), the app refused it, or one element
-  covers most of the screen with nothing inside it listed. Act from the screenshot with `--point`.
-  In the last case the app groups the screen for accessibility (in React Native, a Touchable or
+  covers most of the screen with nothing inside it listed. In the last case the app groups the screen for accessibility (in React Native, a Touchable or
   Pressable around it), and fields inside cannot be typed into. Tell the user; with their
   permission, `accessible={false}` on that parent and `testID` on the controls fix it.
 - `sim type` returns the field's value after typing. Tap the field first: typing is refused when
   nothing has keyboard focus (`no-keyboard-focus`) or the text did not show up (`not-typed`).
 - On every step that brings a new screen, add `--note "<what it shows and why it matters>"`
   in the app's own words. Notes name the stills and become their descriptions.
-- Add `--show` to save a lossless still at the end of the action. `--rest <seconds>` is how long a
+- When one thing a user does in the app is done, name that part of the walk by what they do or get there,
+  in a few of the app's words: `sim section "<name>" --best <the step whose screen shows it best>`.
+- Keep a screen with `--show` on the action that brings it, or later with `sim look --shot <file.png>`,
+  rather than with `simctl`: the still is lossless and the user sees it arrive. `--rest <seconds>` is how long a
   recording stays on the screen (2 by default; longer for a screen people should read).
 - Each action returns once the screen has settled, or after 10 seconds while it keeps moving
   (playback, a timer or an animation can leave `screen.rest` at `unsettled`). A still can
@@ -317,6 +332,6 @@ after an app update:
 
 - `crescreendo sim stop --device <udid>` (the runner also stops itself after 30 idle minutes).
 - On the test device, terminate the app you launched with
-  `xcrun simctl terminate <udid> <bundle-id>`. Clear your status bar overrides
-  with `xcrun simctl status_bar <udid> clear`. Preserve the user's existing session.
+  `xcrun simctl terminate <udid> <bundle-id>`, and clear your status bar overrides
+  with `xcrun simctl status_bar <udid> clear`. Leave an emulator running. Preserve the user's existing session.
 - The working folder (flow, takes, keyframes) stays on this computer for the user.

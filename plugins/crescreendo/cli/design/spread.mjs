@@ -1,6 +1,50 @@
-// Work in one coordinate system across neighbouring slides. Only roots change space.
+// Work in one coordinate system across the whole set. Only roots change space.
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { layerBox, outline, projection } from './layout.mjs'
+
+// Move the chosen point on a layer's projected plane to a mark in the spread.
+// The anchor is measured from the original top left as fractions of the frame.
+export function pin(layer, [x,y], [u,v] = [.5,.5]) {
+  if (![x,y,u,v].every(Number.isFinite)) throw Error('Invalid pin or anchor')
+  const box = layerBox(layer)
+  const [a,b] = projection(box)([(u-.5)*box.w, (v-.5)*box.h])
+  return { ...layer, frame: { ...layer.frame, x:box.x+x-a, y:box.y+y-b } }
+}
+
+// Orthographic authoring plane. Bake to ordinary editable roots, with no
+// group lock or renderer dependency. A local Z turn stays in the plane.
+export function plane({ origin:[x,y], rotation = 0, tilt }) {
+  const point = projection({ x,y,w:0,h:0,angle:rotation,tilt })
+  const pitched = Boolean(tilt?.rotationX || tilt?.rotationY)
+  return {
+    point,
+    place(layer, at, anchor) {
+      const model = layer.type === 'MOCKUP' && layer.device?.frameStyle !== 'flat'
+      if (layer.camera || layer.tilt?.rotationX || layer.tilt?.rotationY || (pitched && !model))
+        throw Error('Use an unposed model for shared depth, or pin the original layer to a point')
+      const turned = { ...layer, rotation:rotation + (layer.rotation ?? 0) }
+      if (pitched) turned.tilt = { rotationX:0, rotationY:0, ...tilt }
+      return pin(turned, point(at), anchor)
+    },
+  }
+}
+
+// Horizontal extent of a convex outline inside a band, including intersections
+// where no corner lies in the band. Ignore contact with zero area.
+export function inBand(points, top, bottom) {
+  const ys = points.map(p => p[1])
+  if (Math.max(...ys) <= top || Math.min(...ys) >= bottom) return
+  const xs = []
+  for (const [i,[x,y]] of points.entries()) {
+    if (y >= top && y <= bottom) xs.push(x)
+    const [u,v] = points[(i+1)%points.length]
+    for (const edge of [top,bottom]) {
+      if ((y < edge) !== (v < edge)) xs.push(x + (edge-y)*(u-x)/(v-y))
+    }
+  }
+  return [Math.min(...xs),Math.max(...xs)]
+}
 
 export function spread({ width, height, gutter = 0 }, count) {
   if (![width, height, gutter].every(Number.isFinite) || width <= 0 || height <= 0 || gutter < 0
@@ -9,8 +53,48 @@ export function spread({ width, height, gutter = 0 }, count) {
     const left = i * (width + gutter)
     return { left, right: left + width }
   })
-  return {
-    width: windows.at(-1).right, height, windows,
+  const fullWidth = windows.at(-1).right
+  // Only the drawing window needs whole pixels. Keep the document edges exact.
+  const scene = {
+    width: fullWidth, height, windows, box: [0, 0, Math.ceil(fullWidth), Math.ceil(height)],
+    // Unoccupied spread X intervals throughout a proposed copy or artwork band.
+    // Pass just the roots to avoid. Transparent pixels and effects are unknown.
+    openings(placements, panel, [top,bottom]) {
+      if (!Number.isInteger(panel) || !windows[panel] || ![top,bottom].every(Number.isFinite)
+        || top < 0 || top >= bottom || bottom > height) throw Error('Invalid panel or band')
+      const {left,right} = windows[panel]
+      const occupied = []
+      for (const {home,layer,scope} of placements) {
+        if (!Number.isInteger(home) || !windows[home]) throw Error('Unknown home panel')
+        if (layer.visible === false || layer.opacity === 0) continue
+        const box = layerBox(layer)
+        if (home !== panel && (scope ?? box.scope) === 'home') continue
+        const span = inBand(outline(box),top,bottom)
+        if (span && span[1] > left && span[0] < right && span[1] > span[0]) occupied.push(span)
+      }
+      const free = []
+      let start = left
+      for (const [a,b] of occupied.sort((a,b) => a[0]-b[0])) {
+        if (start < a) free.push([start,a])
+        start = Math.max(start,b)
+      }
+      if (start < right) free.push([start,right])
+      return free
+    },
+    // For a new set, place all roots in visual back-to-front order, independent
+    // of the panel each one belongs to. Existing documents can still use on().
+    arrange(placements) {
+      const rows = windows.map(() => [])
+      const ids = new Set()
+      for (const [rank, { home, layer, scope }] of placements.entries()) {
+        if (!layer?.id || ids.has(layer.id)) throw Error('Give each root a unique id and place it once: ' + layer?.id)
+        ids.add(layer.id)
+        const placed = scene.on(home, layer, scope ?? layer.extensions?.crescreendo?.projectionScope ?? 'panorama')
+        placed.extensions.crescreendo.panoramaPaintIndex = rank
+        rows[home].push(placed)
+      }
+      return rows
+    },
     // Intersect horizontal constraints for a rigid translation of the rendered object.
     shiftRange(marks) {
       if (!Array.isArray(marks) || !marks.length) throw Error('Expected projected marks')
@@ -42,6 +126,7 @@ export function spread({ width, height, gutter = 0 }, count) {
       return placed
     },
   }
+  return scene
 }
 
 // Include nested layers. Local coordinates and angles exclude their parents' transforms.
@@ -90,6 +175,7 @@ export function describe({ canvas, frames, assets = [] }) {
   const declared = new Set(assets.map(a => a.id))
   const homes = frames.map(() => new Set())
   const spans = windows.slice(1).map(() => [])
+  const projected = windows.slice(1).map(() => [])
   function collect(layer, sources) {
     if (layer.visible === false || layer.opacity === 0) return
     const add = ref => {
@@ -122,14 +208,19 @@ export function describe({ canvas, frames, assets = [] }) {
       const left = windows[index].left + frame.x
       const right = left + frame.width
       const panels = windows.flatMap((w, i) => left < w.right && right > w.left ? [i + 1] : [])
+      const extent = inBand(outline({ ...layerBox(root), x:left }), 0, canvas.height)
+      const projectedPanels = windows.flatMap((w,i) => (scope !== 'home' || i === index)
+        && extent && extent[0] < w.right && extent[1] > w.left ? [i+1] : [])
+      for (const panel of projectedPanels.slice(0,-1)) projected[panel-1].push(id)
       if (scope !== 'home') {
         // Consecutive windows intersecting a box share a join after each but the last.
         for (const panel of panels.slice(0, -1)) spans[panel - 1].push({ id, type, sources: [...sources] })
       }
-      if (type !== 'MOCKUP' && !root.deviceScene && panels.length === 1 && panels[0] === index + 1) continue
+      if (type !== 'MOCKUP' && !root.deviceScene && panels.length === 1 && panels[0] === index + 1
+        && projectedPanels.length === 1 && projectedPanels[0] === index + 1) continue
       roots.push({
         id, type, home: index + 1, scope,
-        boxX: [left, right], boxPanels: panels,
+        boxX: [left, right], boxPanels: panels, projectedPanels,
         offsetFromHomeCentre: frame.x + (frame.width - canvas.width) / 2,
         anglesXYZ: [tilt?.rotationX ?? 0, tilt?.rotationY ?? 0, rotation],
       })
@@ -159,11 +250,11 @@ export function describe({ canvas, frames, assets = [] }) {
     }
   })
   return {
-    note: 'One-based panels. Sources by home assignment, not visibility. Spans use root boxes before transforms, effects, clipping and occlusion. Text and visual boxes are local to their parent before transforms. Styles are declarations, breaks count explicit newlines. Check exports.',
+    note: 'One-based panels. Sources by home. Spanning roots use untransformed boxes. Projected panels and joins use clipped root planes, ignoring thickness, transparent areas, effects and occlusion. Text and visual boxes are local. Check exports.',
     windows, layout,
     joins: spans.map((spanningRoots, i) => ({
       panels: [i + 1, i + 2], leftSources: [...homes[i]], rightSources: [...homes[i + 1]],
-      bothHomes: [...homes[i]].filter(s => homes[i + 1].has(s)), spanningRoots,
+      bothHomes: [...homes[i]].filter(s => homes[i + 1].has(s)), spanningRoots, projectedRoots: projected[i],
     })),
     roots, rotations,
   }

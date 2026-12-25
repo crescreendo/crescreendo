@@ -71,9 +71,8 @@ local files.
 
 ## Access and first use
 
-Ask your agent to check `get_capabilities` before using the cloud editor. A guest
-connection is scoped to temporary work. For an original design, sign in and connect
-the account that owns the app. Check that the app is visible through `list_apps`.
+Ask your agent to check `get_capabilities` before using the cloud editor. Sign in and
+connect the account that owns the app. Check that the app is visible through `list_apps`.
 If you have no target yet, your agent can plan and compare locally. It can also
 use an authorised recording to establish the app. With only a brief, it can
 identify the screens you will need.

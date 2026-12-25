@@ -61,13 +61,14 @@ The CLI needs Node.js 20.19+. It was checked on macOS arm64; this repository's C
 plugin's tests on Ubuntu and macOS with Node.js 20.19 and 22. Other platforms run the same files
 but have not been checked.
 
-App capture needs macOS with Xcode and the iOS Simulator; it covers iOS apps only. Apps that
+iOS app capture needs macOS with Xcode and the iOS Simulator. Android app capture needs an Android emulator
+and has been checked on macOS arm64 only. Apps that
 need a login, secrets missing from the repository or a server that is not running depend on
 the user to sign in or provide a demo mode. The app runner and flows were checked with
 Xcode 26.3; other Xcode versions have not been. In iPad Simulator stills the status bar
 shows 9:41 but the real date.
 
-The editor tab must remain open with its guest or account session for renders. The host may require a
+The editor tab must remain open with its account session for renders. The host may require a
 new conversation after installation. OAuth renewal and reconnect behavior depends on
 that host.
 

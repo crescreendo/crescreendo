@@ -15,23 +15,26 @@ Use [file transfer](tools.md#transfer-files)
 and [editor instructions](tools.md#open-the-editor)
 from the same plugin. For new work, check that the service supports `create_draft.app`.
 
-Check `canCreateSet` and `aiAccess.firstApp` for the selected app. `firstApp`
+Before you design, check `canCreateSet` and `aiAccess.firstApp` for the selected app. `firstApp`
 says whether it is the account's first app and how many picture credits remain. For edits, check the document’s
-`aiAccess.canEditWithAi` in `get_project`. If access runs out, preserve the work,
-explain the limit and offer a local handoff. Keep the actual source and request ID.
+`aiAccess.canEditWithAi` in `get_project`. When the plan refuses something, explain the
+limit, link the `plansUrl` from the reply and offer what the plan still allows, such as
+working on the set they have. Keep the actual source and request ID.
 
 - For a revision, read the existing document with `get_project` and follow the
   [revision path](#render-and-revise). Preserve its ID, bindings and manual edits.
-- For a new set on an account connection, use the matching `appId` from `list_apps`.
-  Supply `app: { appId }` in `create_draft`. Reserve `source` and `complete_reconstruction`
-  for reconstruction. If saving a real recording is part of the job,
-  [add_recording](app-run.md#7-put-the-recording-in-the-app) can supply the app ID.
-- Guest draft access alone does not give access to account apps. With a guest
-  connection, unavailable tools or no matching app, continue with a
-  [local handoff](#local-handoff). For a cloud save, explain which account
-  connection or app selection is missing. Recheck access when it changes.
-  Never invent a recording or start a paid adaptation to get an app ID.
+- For a new set on an account connection, supply `app` in `create_draft`: the matching
+  `appId` from `list_apps`, or the app described by its real name and its store ID or
+  repository. Crescreendo finds that app or adds it to the account with the set. On
+  `app_name_exists`, ask the user whether it is the app named there and send their answer
+  as `sameName`. Never save to a different app. Reserve `source` and
+  `complete_reconstruction` for reconstruction.
+- With unavailable tools, tell the user how to connect their account. Recheck access when
+  it changes. Continue with a [local handoff](#local-handoff) only if they
+  decline or it cannot be connected.
 - Explore fonts, models and decorations with `search_assets` or inspect local files.
+  Search fonts by look as well as name. The reply lists the looks it knows and how to
+  fetch a file for local drawing.
   Try the actual words alongside the UI. Check coverage, weight, wrapping and
   the rendered face. Report any substitutions. See the [device guide](device.md).
 
@@ -57,11 +60,17 @@ request ID.
 | `screenshots[appImageIndex]` | `home` in screen order, independent of the asset array |
 | `create_draft.resources` | Finalised upload UUIDs for this draft's resources, including artwork |
 
+The editor's side panels offer the user what the set holds, on a slide or not. Bind the
+app icon (`kind: 'appIcon'`), app artwork worth trying and every clean capture, the
+captures in `screenshots`, even when the design leaves them out. A drawing is listed under
+Images by itself. Mark one that shows an app feature's icon with
+`extensions: {crescreendo: {role: 'featureIcon'}}` to list it under Icons.
+
 Check the rows before saving. For a missing image compare the declared ID, reference and
 resource descriptor. For `resource_mismatch` start with any IDs in `details.resources`.
 If none are given, trace each upload to its earlier attachment and compare hashes and
 sizes. A successful `create_draft` saves the set as a project of that app and
-consumes the uploads. Use the intended title and real set on the first save.
+consumes the uploads.
 
 ## Sample colours
 
@@ -128,14 +137,254 @@ The editor can also show different copy, text-free layouts or several devices. T
   Margins measure the entire projected mark against its intended
   panel. Check negative edges, cuts at the source crop and intersections with the
   front view. The geometry uses full rectangular planes, even outside the windows.
-  Read the pixels for text collisions, rounded edges, shadows and actual legibility.
+  Check the render for unintended collisions, clipped corners and shadows.
 - `results[].poses` contains the unrotated aperture `frame` and its centre rotation
   `angle` in source order. Add the [chosen body](device.md#check-the-box-before-tilting)
   about that centre. Set the paint order from `front` when building. For depth,
   recheck the projected details in the real export. Keep the starting marks so the
   next camera choice can be compared on the same evidence.
 
+## Explore one idea
+
+Use `cli/design/studio.mjs` locally. Register PNG, JPEG or WebP bytes in
+screenshot order. Other artwork takes `{bytes,kind:'illustration',origin:'generated'}`.
+Font faces take `{id,family,weight,style,bytes}` with a number or range for weight.
+
+```js
+import { createStudio, text, place, shoot } from '<plugin folder>/cli/design/studio.mjs'
+import { writeFile } from 'node:fs/promises'
+
+const studio = await createStudio({canvas, count, images, fonts})
+const {sources,sheets,parts} = await studio.discover()
+await writeFile('sources.json', JSON.stringify(sources))
+for (const [i,png] of sheets.entries()) await writeFile('sources-'+i+'.png', png)
+```
+
+Open the PNGs. Numbers refer to sources and their details, starting at 1.
+Each source has a `key`, pixel size, sampled palette and `details` with original
+`rect:[x,y,width,height]`. These are texture and edge samples. Check crops
+against the originals. Pass `{regions:{[key]:[rect,...]}}` to see your own.
+
+**Sketch with the materials.** Use a board number (`parts['1.1']`), an image
+key, a region `{key,rect}` or an editable layer as a reusable part. Use unique
+placement IDs. List items back to front across the [spread](#build-a-shared-scene).
+Each window can hold any number of items. Use one hex background or one per window.
+
+```js
+const first = await studio.sketch({parts, background, items:[
+  {id:'spot',shape:'ellipse',color:ink,width:diameter,at:point},
+  {id:'feature',use:'1.1',at:point,width},
+]})
+const next = await studio.sketch({base:first, items:([spot,feature])=>[
+  {...spot,at:{on:'feature',uv:[1,0]}},
+  {id:'device',use:'1',width,at:centre,angles},
+  {id:'feature',use:feature.use,zoom:'device',width,offset},
+]})
+await writeFile('study.html',await studio.review([first,next]))
+```
+
+- `at:[x,y]` pins the centre by default. Owner defaults to the panel nearest
+  the frame centre. Pass `home` for a specific cut. A region gives a loose
+  crop. `zoom` links it to a mockup of that capture instead. For other items,
+  `at:{on:id,uv:[u,v],offset:[dx,dy]}` follows a frame or zoom during authoring.
+  Use `pixel:[x,y]` instead of `uv` for a source pixel on a mockup.
+- For editable type, pass `type:{fontFamily,fontSize,color,...}` on the sketch,
+  then `{id,text,at,width,style}` per item. Override `height` for wrapping.
+  Rough shapes take `shape:'rect'` or `'ellipse'`, width and optional height.
+  Replace one with `{id,use:art,at,width}` when ready.
+- Insert `{camera:lens,items:[{id,use,home,width,at:[x,y,z],angles},...]}`
+  for [shared depth](#compare-camera-views). Inspect `view.cameras` for conflicts.
+  A branch inherits materials, type, background and items. Supply a new list
+  or edit a copy in a function. Change any of them without altering the base.
+
+**Compose existing layers or custom builders** with `studio.study({name,background,entries})`.
+
+```js
+// Example with shared depth. Supply your own subjects and camera settings.
+const camera = shoot(subjects, lens)
+const entries = [
+  {home, layer:backdrop},
+  ...camera.placements,
+  {home, layer:studio.screen('detail',key,{surface:'image',crop,at,width}), scope:'home'},
+  {home, layer:place(art,{at:camera.point(mark)})},
+]
+const sceneView = await studio.study({name,background,entries})
+```
+
+Use any subset. A [camera](#compare-camera-views) can drive the composition
+from the outset. `mark` is a point in its 3D space. For an independent crop,
+`at` is a point in the spread. To follow a device use a [linked zoom](#recompose-a-scene).
+`home` is the zero-based owner. A root can cross cuts by default. Set
+`scope:'home'` for a local cut, or `scope:'panorama'` to allow a continuation.
+
+**Sample geometry** with `const {views,groups} = await studio.explore({panels,background})`.
+This keeps a subject per window and reserves an upper or lower band for any title.
+
+- Each panel needs a capture `key`. Optional `focus` is a source pixel rectangle,
+  `title` a measured text layer and `companion` another capture key.
+  `joinNext:true` aligns neighbours where possible. Scope defaults to `home`
+  here. Use `panorama` for a subject that may cross a cut.
+- `art` takes layers arranged together. The drawing moves with the subject
+  at its supplied size. Relative positions and overlaps survive, including
+  coincident centres. Use spread entries in `underlay` or `overlay` for
+  independent elements, or compose their relationships directly in a study.
+- `body` can set surface, angles, look, frameStyle or cutout as in `studio.screen`.
+  Available `modes` are `['whole','close']` plus `'zoom'` and `'crop'` with a focus.
+  A loose crop includes context unless `tight:true`. Check edge cuts and overlaps.
+- `views` shows different spatial arrangements. `groups[i]` contains all studies
+  nearest that view. `samples`, `limit` and `seed` adjust search size, preview
+  count and starting offset. No view is ranked for quality. Primary IDs are
+  `subject-1`, `subject-2`, … with `-zoom` and `-companion` where present.
+
+**Work with any study**
+
+- In `studio.screen(id,key,{surface,at,width,angles})`, `at` pins
+  `anchor:[u,v]` (default centre). `width` keeps the source proportions.
+  Pick a [surface](device.md#choose-the-surface-and-pose-independently) per use.
+  `device` is `'iphone-17'` (default) or `'android-phone'`.
+  `model` is the physical phone with optional `fov`, `hardware` or `screen`
+  gives a measured front, `flat` a custom rim via `frameStyle`. Pass
+  `look:{colorway,appearance,bezelColor}` for the body's colour and finish. Choose `cutout`
+  for the actual capture (default `none`). `image` gives a loose layer with
+  optional `crop:[x,y,width,height]` in source pixels. All accept XYZ `angles`
+  in degrees. Use [shoot](#compare-camera-views) for a shared camera.
+- Give text a `style` with `fontFamily`, `fontSize` and the intended weight,
+  alignment and spacing. Reuse [SVG art](pictures.md#draw-editable-illustrations)
+  with `place(art,{at,width,rotation})`. A root can also be any measured editor layer.
+- Use `studio.vary(view,{replace,arrange})` with the original view in the same
+  Studio. Replace by ID with a layer to keep the cut and paint order, an entry
+  to change home or scope, or `null` to remove it. Use `arrange: entries => …`
+  to insert or reorder roots. Keep the script and inputs to recompute later.
+- Open the file with and without gaps. The notes and `studio.compare(a,b)`
+  describe changes to roots, bounds and cuts. `sources` and `surfaces` list
+  the one-based home panels with different captures and forms (e.g. crop
+  or mockup), respectively. Check the pictures for emphasis and story.
+  Widths are before projection. See `view.facts` for starts and poses.
+  Pass one or more studies to a local Playwright browser, e.g.
+  `const board = await studio.sheets(browser,[sceneView],{panelWidth:150})`.
+  Save both PNGs with `writeFile` using `board.listing` and `board.joined`.
+- After visual review, `studio.select(chosen)` returns `document`, `screenshots`,
+  and used `images` and `fonts` IDs for [handoff](#local-handoff). Keep the files
+  and any required models. Compare with the matching full-size editor PNG bytes via
+  `studio.review([chosen,chosen],{renders:[null,pngs]})`. [Verify](#verify-the-export)
+  the saved document and export separately.
+
+## Keep the chosen direction
+
+For a decision in chat, share a PNG, never the private review HTML. The same rows
+can show just the relevant interval of slides, with the neighbouring layers in place.
+Label the sketches in chat and identify any approximate device treatment. Before
+waiting, save each option under its label in the private work folder with its
+source, inputs and checkpoint. Keep the preview that the user actually saw.
+
+```js
+// browser is a Playwright browser supplied by the caller. first and last are
+// zero-based and inclusive. Omit range for the entire set.
+const {listing,joined} = await studio.sheets(browser,views,{
+  analysis:false, panelWidth:240, range:[first,last]
+})
+await writeFile('options.png',listing,{flag:'wx'})
+```
+
+If no browser is available, use existing preview PNGs. Ask only about the choice
+that matters. The user's latest instructions override the earlier direction.
+
+```js
+// Before sharing, save each option with a distinct ID.
+for (const [i,view] of views.entries()) {
+  await writeFile(`option-${i+1}.json`,JSON.stringify(studio.checkpoint(view)),{flag:'wx'})
+}
+
+// Once the user picks an option, keep their instructions with it.
+const option = JSON.parse(await readFile(`option-${chosenId}.json`,'utf8'))
+const checkpoint = {...option,keep:userWords}
+await writeFile('choice.json',JSON.stringify(checkpoint),{flag:'wx'})
+
+// Later, create a fresh Studio from the same files, canvas and count.
+const saved = JSON.parse(await readFile('choice.json','utf8'))
+const base = await studio.resume(saved)
+const selected = studio.select(base)
+```
+
+Use `readFile` and `writeFile` from `node:fs/promises`. Resume verifies the chosen
+document and resource identities. For sketches, branch with `studio.sketch({base,items})`
+to retain pixel links and the camera. For direct studies, use `studio.vary`.
+For custom builder functions, use `studio.resume(saved,buildOriginal)` with your
+trusted original function receiving the fresh Studio. The checkpoint contains data
+only. If inputs differ, reconcile them. Never replace newer editor work with a checkpoint.
+
 ## Keep layout choices open
+
+For a [local sketch](#explore-one-idea) the width is the sum of the windows and gutters.
+Use the actual aspect ratio, real screens and artwork. Keep guides out of the pixels.
+
+- Check the [headline at listing size](art-direction.md#set-type-at-listing-size)
+  with actual font files. When comparing faces, keep the surroundings
+  and preview scale consistent. Check the glyphs.
+  Some SVG renderers silently omit text or substitute a face.
+  If that happens, use an available font-aware renderer, such as a local
+  browser with loaded font faces or the editor, and inspect the new PNG.
+
+- A simple rim can stand in for a device in a sketch. Identify approximations
+  when sharing it. Preserve the [artwork](pictures.md#draw-editable-illustrations)
+  as separate layers in the intended paint order.
+
+Use the same pixels to inspect the continuous layout and a gallery with
+spacing. In a local `.mjs` file, substitute the installed plugin path and
+the actual dimensions and count. Use fresh paths for revisions.
+
+```js
+import { writeFile } from 'node:fs/promises'
+import { spread } from '<plugin folder>/cli/design/spread.mjs'
+import { proofStrip } from '<plugin folder>/cli/design/strip.mjs'
+const canvas = { width: 1320, height: 2868 } // Google Play: 1080 × 1920
+const scene = spread(canvas, 5)
+const { joined, listing, panels } = await proofStrip(scene, 'wide.png')
+await writeFile('sketch.png', joined)
+await writeFile('sketch-listing.png', listing)
+```
+
+`panels` holds individual PNG buffers. For the final check, pass an array
+of the saved PNG paths in export order in place of the wide PNG. Use
+`{ panelWidth: 180, gap: 8 }` as the optional third argument to change
+preview size or spacing. A single slide has identical views. If the
+helper is unavailable, make the same crops and views locally.
+
+Keep each source and its previews intact. Open both images in a tool that
+shows the pixels. For a single slide, viewing one copy is enough.
+
+### Compare the layouts
+
+To see the composition map or compare existing previews, use a fresh
+output name and pass the inputs
+in the desired row order. Use one input type per sheet.
+
+```sh
+node <plugin folder>/cli/design/review-studies.mjs review.png draft
+node <plugin folder>/cli/design/review-studies.mjs options.png first-listing.png revision-listing.png
+```
+
+- A render folder holds `snapshot.json` and numbered exports starting at
+  `1.png`. The sheet shows the images beside their layer boxes.
+- Document JSON files show just the layout maps. Check the actual render
+  before judging the result.
+- Matching PNG previews show broad light and dark areas. With no inputs,
+  the helper finds `sketch-listing.png` and `sketch-*-listing.png` in the
+  working folder. Pass explicit paths to select particular versions.
+- For optional [imported layout comparisons](library.md#use-a-layout-map),
+  pass the corresponding render folders or document JSONs first.
+
+Compare the shapes first. On layer maps coral marks text, pale boxes mark
+app screens, blue marks other layers and the bar shows a solid frame fill.
+Maps approximate projected root planes across export windows, including XYZ
+and camera when supplied. Groups stay together. Compare the actual exports
+for joins, visible crops, artwork, gradients and text.
+
+If a tool fails, try another available local render or viewing
+method. If you cannot see a required image, report the limitation and
+leave that decision open. Keep sketches private and separate from full-size renders,
+without extra paid calls, uploads or cloud projects. Use the supplied editor
+renderer for the chosen design when available.
 
 While exploring, share resources and measurements freely. A helper that always
 puts a title in the same box makes it hard to see what another idea could do.
@@ -161,41 +410,48 @@ doesn't establish how it got there or whether it helps.
 
 ## Build a shared scene
 
-Keep the normal slide dimensions. Sketch across adjacent windows of width W and
-height H. With document gutter G (default 0), window i starts at `i * (W + G)`
-from the start of the study, counting from zero. A span of n windows is
-`n * W + (n - 1) * G` wide. The gutter is artwork omitted between exports.
-Use G = 0 for a continuous edge. A preview's visual gap does not change the artwork.
-Preserve an existing deck's gutter when adjusting one scene.
+Work in design pixels across all export windows. Window i starts at
+`scene.windows[i].left` (zero-based). Use zero gutter for a continuous edge.
+The document gutter omits artwork between exports. Preview spacing only
+separates the pictures. Preserve the gutter on edits.
 
-For local coordinate calculations you can import `spread` from the plugin's
-`cli/design/spread.mjs`. This example uses consecutive frames `left` and `right` and new top-level
-layers positioned in the wide drawing. Here the ground covers both frames.
+For a shared surface, choose one origin and axes. This example places two
+editable devices along it and pins upright artwork to the same surface.
+Move the origin or change the view once to recompose the whole scene.
+Use any ordinary wide coordinates for independent objects.
 
 ```js
-const scene = spread(document.canvas, 2)
-ground.frame = { x: 0, y: 0, width: scene.width, height: scene.height }
-left.children.unshift(scene.on(0, ground, 'panorama'))
-left.children.push(scene.on(0, phone, 'panorama'))
-right.children.push(scene.on(1, headline, 'home'))
+import { spread, plane, pin } from '<plugin folder>/cli/design/spread.mjs'
+const scene = spread(document.canvas, document.frames.length)
+const desk = plane({ origin: [scene.windows[1].left, document.canvas.height/2] })
+const pair = [
+  { home: 0, layer: desk.place(leftPhone, [-gap/2,0], [1,.5]) },
+  { home: 1, layer: desk.place(rightPhone, [gap/2,0], [0,.5]) },
+  { home: 0, layer: pin(illustration, desk.point([0,offset])) },
+]
+const room = scene.openings(pair, 0, [top,bottom])
+const rows = scene.arrange([...pair, { home: 0, layer: headline, scope: 'home' }])
+const frames = document.frames.map(frame => ({ ...frame, children: rows[frame.index] }))
 ```
 
-The optional third argument sets projection on that root only. Omit it to retain
-the input setting. The helper subtracts the chosen window's left edge from the root x. Indices are local
-to this scene, even in the middle of a deck. Child positions stay local to their group.
-Store each root **once**. The editor projects its visible parts into adjacent windows.
-Keep a single binding for a spanning phone. Give separate devices their own layer IDs
-and bind each screen to its source. Keep the ordinary frame order and indices.
-
-In a fresh document, put the continuous ground first in the leading frame. Give each
-device the home where it chiefly appears. Use `scene.on(1, rightPhone)` to move its
-wide coordinates into the second frame. A device registered far from its visible
-part can raise `mockup-not-visible` on its home export. Check the actual output there.
-Later frames normally paint over earlier ones. For the opposite overlap, set the
-root paint order independently of the homes. On revisions check existing root
-metadata under `extensions.crescreendo`. A `projectionScope` of
-`home` clips at that frame. Explicit `panoramaPaintIndex` takes precedence over
-`panoramaPaintOrder` bands. Preserve the saved stacking scheme and check the render.
+- `plane` takes optional `rotation` (Z degrees) and `tilt: {rotationX,rotationY}`.
+  Rotation carries positions and local turns together. Shared depth uses
+  unposed physical mockups in orthographic projection. For a separate camera,
+  flat card or upright type, `pin(layer, point, anchor)` preserves its own view.
+  Both helpers take an optional anchor in original frame fractions, from
+  `[0,0]` top left to `[1,1]` bottom right, default centre. Gap and offset are
+  distances along the chosen axes.
+- `openings` returns free [left,right] intervals in wide X coordinates over
+  the given vertical band. Supply only the roots you want to avoid. It uses
+  projected rectangular planes, clipping and gutters. Check transparent
+  areas, thickness, shadows and actual type against the render.
+- For new frames give `arrange` each root once in paint order, back to front.
+  Give a spanning phone one binding and a home where it appears. Scope
+  defaults to the layer setting or `panorama`. Use `home` to cut at the frame.
+  The output stores ordinary independent layers with global `panoramaPaintIndex`.
+  For revisions use `scene.on(i, layer, scope)` on individual new roots.
+  Preserve existing order and bindings. Both helpers subtract the window's
+  left edge from root X. Children stay local.
 
 Run `node <plugin folder>/cli/design/spread.mjs document.json` for a list of adjacent
 `joins`. The report counts panels from 1. Read the sources assigned to each frame.
@@ -206,19 +462,92 @@ lists use explicit asset references from images, fills and bound screens, includ
 those inside groups. Look at the images to find out whether they actually show
 different parts or states of the subject.
 
-Under `roots`, follow the ground and devices from `home` to `boxPanels`.
-`offsetFromHomeCentre` and `anglesXYZ` help spot a helper that keeps the same placement.
-These are untransformed boxes. A posed corner, group child or shadow can reach a window
-that the root box misses. [Check the joins](#check-the-joins) in the actual PNGs.
+Compare `roots[].boxPanels` with `projectedPanels` after rotation and clipping.
+`joins[].projectedRoots` names the root planes crossing each cut.
+Check thickness, transparency, children and shadows in the [actual PNGs](#check-the-joins).
+
+## Recompose a scene
+
+Place only the elements that should follow each other in the same dependency
+chain. For example, connect a detail to a device and rest a drawing on its edge.
+Add these entries after the phone. A background can also depend on a later root.
+
+```js
+const linked = [
+  {home:0, id:'detail', from:['hero'], make:source =>
+    studio.zoom('detail',source,region,{width,offset})},
+  {home:0, id:art.id, from:['detail','hero'], make:(detail,source) =>
+    place(art,{at:studio.mark(detail,[1,1],source)})},
+]
+```
+
+- List roots back to front. `from` supplies arguments in order. `region` is
+  a rectangle in original pixels, `offset` a pair of spread distances.
+  Use `studio.mark(layer,[u,v])` for frame fractions or `studio.pixel(phone,[x,y])`
+  for a point inside the capture. When removing a source, also change its dependants.
+- `studio.inspect(view,xy)` returns the window, edge distances and root bounds
+  at a spread point in paint order. Transparent areas count. Shadows do not.
+- Supply optional flat `tiles` keyed by root ID for groups, complex paints or
+  special effects. Check wrapping, masks, edges, lighting and depth in the export.
+  For custom hardware, `scene.mjs` and `scene-preview.mjs` accept measured
+  aperture fractions through `screenMap` and the preview's `apertures` by phone ID.
+- Relationships recompute in the script when you vary the study. The saved
+  layers move independently in the editor. UI Zoom keeps its native link to
+  the source image and pose.
+
+## Compare camera views
+
+Within one study, use measured physical MOCKUP layers with stable IDs and
+screen bindings. `at` locates the centre relative to the pivot in design
+pixels, right, down and towards you. `angles` overrides local XYZ degrees.
+
+```js
+import { shoot } from '<plugin folder>/cli/design/camera.mjs'
+import { cameraSheet } from '<plugin folder>/cli/design/camera-sheet.mjs'
+import { writeFile } from 'node:fs/promises'
+
+// Use the scene from spread(), and your own layers, scale and captures.
+const subjects = [
+  { home:0, layer:leftPhone, at:[-510,180,240], angles:[18,-21,-14] },
+  { home:1, layer:rightPhone, at:[540,-120,-130], angles:[6,22,-9] },
+]
+const origin = [scene.windows[1].left, scene.height/2]
+const lenses = [{}, {turn:[8,12,0], focal:9000}, {focal:6000, distance:7500}]
+const views = lenses.map(lens => shoot(subjects, { origin, ...lens }))
+const { image } = await cameraSheet(scene, views, {
+  [leftPhone.id]: 'left.png', [rightPhone.id]: 'right.png',
+})
+await writeFile('angles.png', image)
+for (const view of views) console.log(view.measurements, view.conflicts)
+```
+
+`turn` rotates the arrangement around the pivot, projected at `origin`.
+The shared view replaces local lenses.
+Omit the lens for parallel rays. Focal length and camera distance use
+design pixels. Equal values keep the scale at the pivot. Project an art
+anchor with `view.point([x,y,z])` and use `pin` for an upright layer.
+
+The sheet isolates poses with approximate rims and centre-filled captures.
+For a [complete scene](#explore-one-idea), mix each view's `placements` with
+the other layers in `studio.study`. Check framing, thickness, type and shadows
+in the editor.
+Keep the source script to change the camera later.
+
+The editor stores individual centred cameras. `maxError` is the largest
+distance in design pixels between the shared projection and the fitted
+plane at nine samples per body. Compare it with your clearance at cuts.
+For a closer match try increasing focal length and distance together.
+`conflicts` lists intersecting planes or cyclic paint order. Inspect the
+overlap and move the bodies if a single layer order loses part of the scene.
 
 ## Compare rotations
 
-The same `spread.mjs` report lists `rotations` across the strip, including UI crops and
+The `spread.mjs` report lists `rotations` across the strip, including UI crops and
 nested layers. Each entry gives the home slide, ID, type, parent IDs and local X, Y, Z
 angles in degrees. Hidden branches are skipped. Parent transforms, scene cameras,
 pixels already tilted in an image and actual visibility after clipping need visual review.
 
-For a [pose comparison](device.md#compare-the-finished-poses), choose the IDs that carry
+For an optional [pose comparison](device.md#compare-the-finished-poses), choose the IDs that carry
 the gesture. Use a group ID for a group turn. Select a child too only if its own turn
 is part of the comparison. Respect fixed artwork and user choices.
 
@@ -255,13 +584,10 @@ corners and translucent areas into their surroundings. A control may need its pa
 heading, the place that opens it or the affected content. Check which of those clues
 survives at the final size. Match the claim to the visible state.
 
-For an enlarged detail that should follow its mockup, use an IMAGE with a
-`linkedMagnifier` presentation, the original `sourceLayerId` and a percentage `sourceRect`.
-For a separate FILL crop from a W × H source into a w × h box, the painted scale is
-`s = max(w/W, h/H) * crop.scale`. A crop starting at source pixel (u, v) needs
-`crop.x = 100*u/(W-w/s)` and `crop.y = 100*v/(H-h/s)`. When an axis fits exactly,
-its only valid start is zero and the focus can stay at 50. If there is no room for the
-intended crop, resize the box or change zoom.
+For an enlarged detail linked to a mockup, [build a UI Zoom](#recompose-a-scene).
+Its source rectangle is stored in percentages. For a loose FILL crop, use
+`captureCrop(id, assetRef, size, region, width, center)` from `scene.mjs`.
+It takes original pixels and a centre in spread coordinates. No device is required.
 
 To check the saved values, run
 `node <plugin folder>/cli/design/inspect.mjs document.json measurements.json`.
@@ -274,29 +600,42 @@ measured. For a soft shadow, check the space beyond the stroke separately.
 {"sources":{"home":[1080,2400]},"subjects":{"detail":{"rect":[80,600,420,160],"edge":"outer button stroke and label"}}}
 ```
 
-For ordinary FILL images, compare the source rectangle and percentages with the original.
+For FILL images and UI Zooms, compare the source rectangle and percentages with the original.
 `suppliedSubject` repeats your input. The script reads no pixels. Its `gaps` are distances
 in source pixels to that boundary. A negative gap means the crop crosses it. Check
 unequal margins against the intended alignment. These are
 local rectangles before corner clipping, transforms or overlaps. Check those effects
 and the [apparent shape](device.md#read-the-outline) in the actual PNG. Follow each
-added stroke around the detail and read the content underneath it. Linked
-magnifiers use their own source rectangle and are outside this calculation.
+added stroke around the detail and read the content underneath it. For a UI Zoom
+the script follows the source binding and measures the visible rectangle after resizing.
+
+## Save the whole set
+
+Save once every slide has its headline, artwork and screen, or an empty phone where the user
+adds the screen later. Upload the images first, so that one `create_draft` holds it all: the
+`app`, its name as the `title`, the document, its `resources` and `screenshots`.
+
+If you used the iOS Simulator, run `crescreendo sim live <editorUrl>`: the page the user watches goes
+on to the set, or it gives the `url` to open if they closed it. Otherwise
+[open the returned `editorUrl`](tools.md#open-the-editor) at once. Keep it open.
+The first time, they watch the whole set being made on the canvas. Tell them which app the set
+is in and whether that app was added just now (`app` in the reply).
+
+Everything after that is a revision of this one set. The open editor draws each on the canvas
+piece by piece, so save at steps worth seeing. Keep a layer's `id` when you move, restyle or
+reword it, so it changes in place. Give new layers new IDs. On `editor_busy` the user is
+editing. Wait, then carry their edit into your next save.
 
 ## Render and revise
 
-1. For a new set, send `create_draft` with the target `app`, title, request ID, document, resources and
-   screenshots. Inspect any device boxes adjusted on save. Open the returned `editorUrl`
-   and keep the editor available. Read back the saved project. Compare the saved device,
+1. Inspect any device boxes adjusted on save. Keep the editor available. Read back the saved project. Compare the saved device,
    tilt, framing, materials and layer order with the selected study. Recheck any adjusted
    frame in its neighbours. Preserve existing manual screen framing on revisions.
 2. Use `render_project` on its revision. Poll `get_render_result` for that same job. A missing
    editor needs the tab opened or reloaded. Save all successful PNGs immediately in a folder
-   for this revision and job. Frame links last a minute. Verify the hashes and frame indices.
-   Check failures and diagnostics. If available, use `preview_listing` on a job with the opening three
-   slides together (all slides for a shorter set). If the sheet would give away
-   the ending, [preview the images in order](art-direction.md#compare-exports)
-   first. Use the listing's reported scale for context. It's an approximation.
+   for this revision and job. Frame links last a minute. Use the [export check](#verify-the-export) for a complete set.
+   For partial renders check returned indices, hashes and diagnostics. If available, use `preview_listing` on a job with the opening three
+   slides together (all slides for a shorter set). Use the listing's reported scale for context. It's an approximation.
 3. Follow the [visual review](../SKILL.md#review-the-saved-result). When the
    result has `review`, skip the contact sheet if `sheetFirst` is true to find the individual
    images in `indices` order. Read the same job again while `remaining` shrinks. Open the
@@ -310,6 +649,45 @@ magnifiers use their own source rectangle and are outside this calculation.
    neighbours by zero-based index. On `render_review_required`, finish any pending images
    or render the listed indices on the latest base revision. Inspect those images before
    presenting again. Export the complete final set from one saved revision.
+
+## Review with the user
+
+Everything you ask, and everything the user answers, stays in this conversation. Show the
+final PNGs here and open or share `editorUrl`. Say in a sentence or two why the set looks
+this way. Then ask one question, with choice buttons when the host has them: keep the set,
+or one of the changes someone could really want in it. Leave room for their own words.
+
+When they want a change, keep what they liked. Read the latest project, including any
+manual changes, before [applying the revision](#render-and-revise). Show the verified
+update and ask again.
+
+When the finished render returned `colours` and `present_set` is available, you can offer
+the set in up to four `colourSchemes` drawn from the app. Each gives some of the listed
+`slots` a new `hex`. The user switches between them under Colors, so tell them they are
+there. `readings` leaves out text over a picture or screen, so judge that contrast on the
+exported PNGs. Skip this when no other colours would suit the set.
+
+## Verify the export
+
+Run `node <plugin folder>/cli/design/verify-render.mjs <folder> [...]` on
+complete exports after rendering. For example, run it once with `first final`
+to verify both folders. The command reads local files only.
+
+- Use a folder per revision with `1.png`, `2.png`, … in frame order,
+  `snapshot.json` and `receipt.json`. An offline renderer may already supply
+  these files with a saved document and a `results` array. Keep its `in.json`,
+  listing and any adjacent `<folder>.lock` digest list for comparison.
+- For cloud exports use the saved project's `document` and `revision` in the
+  snapshot. Save the completed result's `status`, `ok`, `revision` and `frames`
+  in the receipt, keeping index, ok, sha256, bytes and diagnostics for each
+  frame. Omit private links, tickets and unrelated fields.
+- A nonzero exit means a technical failure. Check the named files or renderer
+  errors, repair and rerun. Read notes for warnings and unavailable checks.
+  Layer counts, alpha, actual opacity and projected joins describe the result.
+  Decide visually which overlaps and cuts serve the composition.
+
+When files are unavailable, report the missing checks. Use the workspace CLI
+below to validate project resources before packing.
 
 ## Check the joins
 
@@ -342,7 +720,7 @@ The first mark needs at least 60 px leftward. The second allows only 30 px.
 Here `minDx` is −30, `maxDx` is −60 and `shortfall` is 30. Recompose and measure
 again. When the range intersects, any shift from `minDx` to `maxDx` keeps the
 marked extents inside (positive moves right). `lowerMark` and `upperMark` index the
-limiting marks from zero. Recheck the render for occlusion, vertical cuts and legibility.
+limiting marks from zero. Recheck the intended details and cuts in the render.
 
 If the cause is unclear, temporarily hide the suspected layer in a local study or render
 the affected frame in isolation. Keep the same canvas, fonts, framing and bindings. A
@@ -364,7 +742,10 @@ For a brief without visible UI, follow [partial evidence](art-direction.md#work-
 
 When you can build a document, give the user the editable file,
 screen order, source notes and any build script. Review local exports at listing size
-and label simulated previews. If rendering is unavailable, identify what is unchecked.
+and label simulated previews. Read each frame's render diagnostics when available.
+A successful PNG can still have a text layer that overflows its editable box.
+Check the measured bounds, adjust affected layers and verify the revised render.
+If rendering is unavailable, identify what is unchecked.
 Where files and licences allow, include a checked ZIP.
 The local CLI needs the actual image, font and model files, even for editor-supplied
 fonts and models. Match the faces used by layers and styled ranges, including
