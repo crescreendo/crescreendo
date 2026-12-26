@@ -13,8 +13,8 @@ codex plugin marketplace add crescreendo/crescreendo
 codex plugin add crescreendo@crescreendo
 ```
 
-Open the plugin in Codex and use **Connect**, then approve the AI connection in the
-temporary editor. No Crescreendo account is needed to start. The plugin supplies the skills
+Open the plugin in Codex and use **Connect**, then sign in to Crescreendo and
+approve the AI connection. The plugin supplies the skills
 and the server settings; do not also run `codex mcp add`. Start a new conversation if the
 tools are not loaded.
 

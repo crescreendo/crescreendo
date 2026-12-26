@@ -33,6 +33,16 @@ preserve manual edits, exports, and existing languages. A second set, a second
 language or a second app should explain the plan limit.
 Check a sealed reference and a paid account separately.
 
+## Version 0.3.0
+
+- While your agent uses the app in the iOS Simulator, the editor shows it live. You can take the
+  app over and hand it back, look back over what was recorded, take a screenshot of the screen
+  now or of an earlier moment, and cut parts out. Your agent is told what you did and kept.
+- `crescreendo keyframes` leaves out the parts you cut.
+- The CLI's public source passes its 120 tests and this repository its 61 (Node.js 20.19 and 22 on
+  macOS arm64). Claude Code 2.1.358 validated and installed the plugin. From that installed copy
+  the app runner and the live view were built and used on a new simulator with Xcode 26.3.
+
 ## Version 0.1.0
 
 - The first release of this repository. The plugin carries the Crescreendo CLI as one bundled
@@ -68,7 +78,7 @@ the user to sign in or provide a demo mode. The app runner and flows were checke
 Xcode 26.3; other Xcode versions have not been. In iPad Simulator stills the status bar
 shows 9:41 but the real date.
 
-The editor tab must remain open with its account session for renders. The host may require a
+The editor tab must remain open and signed in for renders. The host may require a
 new conversation after installation. OAuth renewal and reconnect behavior depends on
 that host.
 

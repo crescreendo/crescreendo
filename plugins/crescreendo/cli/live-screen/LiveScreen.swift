@@ -116,47 +116,137 @@ final class Hands {
   }
 }
 
+/// `crescreendo sim user` (src/user-walk.ts), which keeps what the user does in one turn. It is begun ahead of the turn: by
+/// then it has the runner at hand, starts it where it had ended, and keeps it from ending for want of use. The user never
+/// waits for it: what it is told before it is ready it deals with then.
+final class Keeper {
+  private let process = Process(), into = Pipe()
+  private var answer = Data()
+  /// All that came before is put away, so it has been told to record.
+  private(set) var hasBegun = false
+  /// The user did something that it is to keep.
+  private(set) var isUsed = false
+  /// It puts away what it has, and hears nothing further.
+  private(set) var isClosing = false
+  /// It has put away what the user did. It may still be at the copy of the recording that goes up.
+  private(set) var isDone = false
+  /// What it was told after the user had handed the app back: it hears that only if it was not closing by then.
+  private var unheard: [[String: Any]]?
+  /// It is closing, and never heard these.
+  var closed: ([[String: Any]]) -> Void = { _ in }
+
+  init?(udid: String) {
+    let environment = ProcessInfo.processInfo.environment, out = Pipe()
+    guard let node = environment["LIVE_SCREEN_NODE"], let tools = environment["LIVE_SCREEN_TOOLS"] else { return nil }
+    process.executableURL = URL(fileURLWithPath: node)
+    process.arguments = [tools, "sim", "user", "--device", udid]
+    process.environment = environment.filter { $0.key != "LIVE_SCREEN_TOKEN" }
+    process.standardInput = into; process.standardOutput = out; process.standardError = FileHandle.nullDevice
+    out.fileHandleForReading.readabilityHandler = { [weak self] handle in
+      let data = handle.availableData
+      if data.isEmpty { handle.readabilityHandler = nil; return }
+      DispatchQueue.main.async { self?.hear(data) }
+    }
+    guard (try? process.run()) != nil else { return nil }
+  }
+
+  var isRunning: Bool { process.isRunning }
+  var hasEnded: Bool { isDone || !process.isRunning }
+  var endedWell: Bool { isDone || !process.isRunning && process.terminationStatus == 0 }
+
+  /// `changed`: when the screen last did.
+  func ask(changed: Int) { send(["asked": true, "changed": changed]) }
+  func begin() { hasBegun = true; send(["begin": true]) }
+  /// It has nothing to keep and records nothing yet, so nobody need wait for its end.
+  var isBlank: Bool { !isUsed && !hasBegun }
+  func tell(_ message: [String: Any]) {
+    if ["down", "key", "enter"].contains(where: { message[$0] != nil }) { isUsed = true }
+    if unheard != nil { unheard!.append(message) } else if message["back"] != nil { unheard = [] }
+    send(message)
+  }
+  private func send(_ message: [String: Any]) {
+    try? into.fileHandleForWriting.write(contentsOf: JSONSerialization.data(withJSONObject: message) + Data([10]))
+  }
+  func end() { try? into.fileHandleForWriting.close() }
+  func terminate() { process.terminate() }
+
+  private func hear(_ data: Data) {
+    answer.append(data)
+    while let end = answer.firstIndex(of: 10) {
+      let said = try? JSONSerialization.jsonObject(with: answer[answer.startIndex..<end]) as? [String: Any]
+      answer.removeSubrange(answer.startIndex...end)
+      if said?["on"] != nil, let told = unheard, let on = told.firstIndex(where: { $0["on"] != nil }) {
+        // It hears all up to the next time they hand it back.
+        unheard = told[on...].firstIndex { $0["back"] != nil }.map { Array(told[($0 + 1)...]) }
+      }
+      if said?["closing"] != nil, !isClosing {
+        isClosing = true
+        closed(unheard ?? [])
+      }
+      if said?["done"] != nil { isDone = true; self.end() }
+    }
+  }
+}
+
 /// The app is the AI's until the user takes it over in the editor, and again once they hand it back. The AI's commands
 /// read the turn in the run's folder (src/turn.ts): `turn.json` is there from the moment the user asks until what they
-/// did is put away, and a file in `acting` for as long as a command of the AI's is under way, which is waited for.
+/// did is put away, and a file in `acting` for as long as a command of the AI's is under way, which is waited for: it
+/// ends as soon as it has made its touch, and says `saving` where only what it did is still being put away.
 /// What the user does is kept by the tools themselves (`crescreendo sim user`, src/user-walk.ts), told of each touch and
 /// of each key that something was typed, never what.
 final class Turn {
   enum State: String { case ai, taking, user, giving }
   private(set) var state = State.ai { didSet { if state != oldValue { since = Date(); changed() } } }
-  /// What they do is kept as the AI's own steps are.
-  private(set) var isKept = false
   /// Told when the turn goes on.
   var changed: () -> Void = {}
   private let folder: URL, udid: String
   private var since = Date(), seen = Date()
   private var hands: Hands?
-  private var keeper: Process?, tellKeeper: FileHandle?, answer = Data()
+  /// Keeps what they do now. What they do is kept as the AI's own steps are.
+  private var keeper: Keeper?
+  /// Those that still put away what came before: the next begins to record after them.
+  private var closing: [Keeper] = []
+  /// The next turn's. One is begun for a page, and after each turn; one that ends by itself is not begun again until then.
+  private var standby: Keeper?, hasStandby = false
   private var keeps = false
   /// The user lets it be recorded. Paused, they go on with the app and nobody is told what they do.
-  var isRecorded = true { didSet { if oldValue, !isRecorded, state == .taking || state == .user { endKeeper(); changed() } } }
-  /// The one that kept what came before the pause puts that away; the next begins after it.
-  private var isEnding = false
-  /// What was done while it was kept, while the recording was paused, and while it should have been kept and was not.
-  private var used = false, unrecorded = false, lost = false
+  var isRecorded = true {
+    didSet {
+      guard isRecorded != oldValue, state == .taking || state == .user else { return }
+      if isRecorded { startKeeper() } else { letGo() }
+      changed()
+    }
+  }
+  /// What was done while the recording was paused, and while it should have been kept and was not.
+  private var unrecorded = false, lost = false
   private var finger: (down: Date, at: CGPoint, to: CGPoint, moved: Date?)?
   private var trembles = false
   private var keysDown: Set<UInt32> = []
-  private var drew: Date?, toldDrawn = Date.distantPast
+  private var lastDrew = Date(), drew: Date?, toldDrawn = Date.distantPast
 
   init(folder: URL, udid: String) { self.folder = folder; self.udid = udid }
 
+  private var isKept: Bool { state == .user && keeper != nil }
   var message: [String: Any] { ["type": "turn", "by": state.rawValue, "kept": isKept] }
   private func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
   private func time(_ date: Date = Date()) -> Int { Int(date.timeIntervalSince1970 * 1000) }
 
   /// `keeps`: it is the AI's walk they take over, not only a look into the app from the finished set.
   func take(with hands: Hands?, keeps: Bool) {
-    guard state == .ai, let hands else { return }
+    guard let hands else { return }
+    if state == .giving {
+      // The AI has not had it since: they go on where they were.
+      self.hands = hands; seen = Date()
+      if let keeper, !keeper.isClosing, !keeper.hasEnded { keeper.tell(["on": true]) } else { startKeeper() }
+      state = .user
+      return
+    }
+    guard state == .ai else { return }
     self.hands = hands; self.keeps = keeps && FileManager.default.fileExists(atPath: file("walk.json").path)
-    used = false; unrecorded = false; lost = false; isKept = false; isEnding = false; seen = Date()
+    unrecorded = false; lost = false; seen = Date()
     try? Data("{}".utf8).write(to: file("turn.json"), options: .atomic)
-    state = .taking
+    startKeeper()
+    state = aiTouches ? .taking : .user
   }
 
   func give() {
@@ -164,20 +254,17 @@ final class Turn {
     if let finger { hands?.finger(finger.to, down: false); self.finger = nil }
     keysDown.forEach { hands?.key($0, down: false) }
     keysDown = []
-    endKeeper()
+    if let keeper { if keeper.isBlank { keeper.end(); self.keeper = nil } else { keeper.tell(["back": true]) } }
+    // They may want it back at once.
+    hasStandby = false
     state = .giving
   }
 
-  private func endKeeper() {
-    tell(["back": true])
-    try? tellKeeper?.close()
-    tellKeeper = nil; isKept = false; isEnding = true
-  }
+  private func did() { if keeper == nil { if isRecorded { lost = true } else { unrecorded = true } } }
 
-  private func did() { if isKept { used = true } else if isRecorded { lost = true } else { unrecorded = true } }
-
-  /// `watched`: the page they use it on is there. `on`: the Simulator is.
-  func tick(watched: Bool, on: Bool) {
+  /// `watched`: the page they use it on is there, and `staged`: it is the AI's stage. `on`: the Simulator is.
+  func tick(watched: Bool, staged: Bool, on: Bool) {
+    prepare(staged && on)
     guard state != .ai else { return }
     let now = Date()
     // iOS hears nothing of a finger that rests where it was, and takes its lift for a flick, however long it rested
@@ -189,72 +276,86 @@ final class Turn {
     if watched { seen = now }
     if state != .giving, !on || now.timeIntervalSince(seen) > 10 { give() }
     if state == .user, now.timeIntervalSince(toldDrawn) > 0.1 { tellDrawn() }
-    if state == .taking, !aiActs {
-      if !keeps || !isRecorded { state = .user } else if keeper == nil { startKeeper(); since = now }
-      // Without it they still get the app: the page says whether what they do is kept.
-      else if isKept || keeper?.isRunning != true || now.timeIntervalSince(since) > 20 { state = .user }
+    if state == .taking, !aiTouches { state = .user }
+    if state == .giving, now.timeIntervalSince(since) > 120 { (closing + [keeper].compactMap { $0 }).forEach { $0.terminate() } }
+    closing.filter(\.hasEnded).forEach(account)
+    closing.removeAll(where: \.hasEnded)
+    if let ended = keeper, ended.hasEnded {
+      account(ended)
+      keeper = nil
+      // The page says that what they do now is not kept.
+      if state == .user { changed() }
     }
-    if state == .user, keeps, isRecorded, keeper == nil || isEnding, keeper?.isRunning != true { endedKeeper(); startKeeper() }
-    if state == .giving {
-      if keeper?.isRunning == true, now.timeIntervalSince(since) > 120 { keeper?.terminate() }
-      if keeper?.isRunning != true { finish() }
-    }
+    if let keeper, !keeper.hasBegun, closing.isEmpty, state != .giving || keeper.isUsed, !aiActs { keeper.begin() }
+    if state == .giving, keeper == nil, closing.isEmpty { finish() }
   }
 
   /// What it kept is only there if it ended well.
-  private func endedKeeper() {
-    if used, let keeper, keeper.terminationStatus != 0 { lost = true }
-    used = false; isEnding = false
-  }
+  private func account(_ ended: Keeper) { if ended.isUsed, !ended.endedWell { lost = true } }
 
   private func finish() {
-    endedKeeper()
     if lost || unrecorded {
       try? FileManager.default.createDirectory(at: file("user"), withIntermediateDirectories: true)
       let said: [String: Any] = ["kept": false, "lost": lost, "paused": unrecorded]
       try? JSONSerialization.data(withJSONObject: said).write(to: file("user/\(time()).json"), options: .atomic)
     }
-    keeper = nil; tellKeeper = nil; hands = nil; drew = nil; isKept = false
+    hands = nil; drew = nil
     try? FileManager.default.removeItem(at: file("turn.json"))
     state = .ai
   }
 
-  /// A command of the AI's is under way.
-  var aiActs: Bool {
+  /// What the AI's commands under way say of themselves.
+  private var acting: [String] {
     let names = (try? FileManager.default.contentsOfDirectory(atPath: file("acting").path)) ?? []
-    return names.contains { name in Int32(name).map { kill($0, 0) == 0 || errno == EPERM } ?? false }
+    return names.filter { name in Int32(name).map { kill($0, 0) == 0 || errno == EPERM } ?? false }
+      .compactMap { try? String(contentsOf: file("acting/\($0)"), encoding: .utf8) }
+  }
+  /// A command of the AI's is under way.
+  var aiActs: Bool { !acting.isEmpty }
+  private var aiTouches: Bool { acting.contains { $0 != "saving" } }
+
+  /// The AI whose commands these are is there to go on: its program runs, and does not say that it rests. One that was
+  /// never named is taken to be.
+  var aiIsThere: Bool {
+    func read(_ path: URL) -> [String: Any]? { (try? Data(contentsOf: path)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
+    guard !aiActs, let worker = read(file("worker.json")), let pid = worker["pid"] as? Int32 ?? (worker["pid"] as? Int).map(Int32.init) else { return true }
+    guard kill(pid, 0) == 0 || errno == EPERM else { return false }
+    return (worker["session"] as? String).flatMap { read(URL(fileURLWithPath: $0)) }?["status"] as? String != "idle"
   }
 
-  private func startKeeper() {
-    let process = Process(), into = Pipe(), out = Pipe(), environment = ProcessInfo.processInfo.environment
-    keeper = process; answer = Data()
-    guard let node = environment["LIVE_SCREEN_NODE"], let tools = environment["LIVE_SCREEN_TOOLS"] else { return }
-    process.executableURL = URL(fileURLWithPath: node)
-    process.arguments = [tools, "sim", "user", "--device", udid]
-    process.environment = environment.filter { $0.key != "LIVE_SCREEN_TOKEN" }
-    process.standardInput = into; process.standardOutput = out; process.standardError = FileHandle.nullDevice
-    out.fileHandleForReading.readabilityHandler = { [weak self] handle in
-      let data = handle.availableData
-      if data.isEmpty { handle.readabilityHandler = nil; return }
-      DispatchQueue.main.async { self?.hear(data) }
+  private func prepare(_ wanted: Bool) {
+    if !wanted { standby?.end(); standby = nil; hasStandby = false; return }
+    guard !hasStandby, state == .ai || state == .giving else { return }
+    hasStandby = true
+    if standby?.isRunning != true { standby = Keeper(udid: udid) }
+  }
+
+  /// The one that kept what came before puts that away.
+  private func letGo() {
+    guard let keeper else { return }
+    if keeper.isBlank { keeper.end() } else { keeper.tell(["back": true]); closing.append(keeper) }
+    self.keeper = nil
+  }
+
+  /// A new one keeps what they do from here on, and `messages`, which the last one no longer heard.
+  private func startKeeper(_ messages: [[String: Any]] = []) {
+    guard keeps, isRecorded else { return }
+    if let keeper { closing.append(keeper) }
+    let next = standby?.isRunning == true ? standby : Keeper(udid: udid)
+    standby = nil
+    keeper = next
+    next?.closed = { [weak self, weak next] unheard in
+      guard let self, let next, next === keeper else { return }
+      // They had it again already, or had even done something and handed it back.
+      let missed = unheard.filter { $0["on"] == nil }
+      guard state == .user || missed.contains(where: { $0["down"] != nil || $0["key"] != nil || $0["enter"] != nil }) else { return }
+      startKeeper(missed)
     }
-    tellKeeper = into.fileHandleForWriting
-    try? process.run()
+    next?.ask(changed: time(lastDrew))
+    messages.forEach { next?.tell($0) }
   }
 
-  private func hear(_ data: Data) {
-    answer.append(data)
-    while let end = answer.firstIndex(of: 10) {
-      let said = try? JSONSerialization.jsonObject(with: answer[answer.startIndex..<end]) as? [String: Any]
-      answer.removeSubrange(answer.startIndex...end)
-      if said?["ready"] != nil, !isKept, !isEnding { isKept = true; if state == .user { changed() } }
-    }
-  }
-
-  private func tell(_ message: [String: Any]) {
-    guard isKept, let tellKeeper else { return }
-    try? tellKeeper.write(contentsOf: JSONSerialization.data(withJSONObject: message) + Data([10]))
-  }
+  private func tell(_ message: [String: Any]) { keeper?.tell(message) }
 
   private func tellDrawn() {
     guard let at = drew else { return }
@@ -262,7 +363,7 @@ final class Turn {
     tell(["changed": time(at)])
   }
   /// The Simulator's screen has changed.
-  func screenDrew(_ at: Date) { if state == .user { drew = at } }
+  func screenDrew(_ at: Date) { lastDrew = at; if state == .user { drew = at } }
 
   func finger(_ phase: String, _ at: CGPoint) {
     guard state == .user, let hands else { return }
@@ -604,7 +705,7 @@ final class Events {
       let type = event["type"] as? String
       if type == "start" { standing = [] }
       // The app is walked from its beginning: again, or for another flow.
-      if type == "walk" { standing.removeAll { ["walk", "step", "section"].contains($0["type"] as? String) } }
+      if type == "walk" { standing.removeAll { ["walk", "step", "section", "cut", "uncut"].contains($0["type"] as? String) } }
       if type == "capture", let step = event["step"] as? String { standing.removeAll { $0["type"] as? String == "capture" && $0["step"] as? String == step } }
       if type != "act" { standing.append(event) }
     }
@@ -652,6 +753,8 @@ final class LiveScreen {
   private var isPaused = false
   /// When the screen last changed, told to the page once it stands still: a screenshot taken since shows what is there.
   private var changedAt = Date(), toldStill = false
+  /// There is an AI to go on with the app.
+  private var aiIsThere = true
   private var viewers: [ObjectIdentifier: Viewer] = [:]
   private var surface: IOSurface?
   private var seed: UInt32 = 0
@@ -736,6 +839,7 @@ final class LiveScreen {
     events.standing.forEach { pass($0.merging(["past": true]) { $1 }, to: viewer) }
     guard !viewer.isList else { return }
     viewer.tell(turn.message)
+    viewer.tell(["type": "ai", "there": aiIsThere])
     viewer.tell(stillness)
     encoder.restart()
     seed = 0
@@ -792,6 +896,11 @@ final class LiveScreen {
       case "pause" where viewer.isStage: record(false)
       case "resume" where viewer.isStage: record(true)
       case "shoot" where viewer.isStage && !off: shoot()
+      case nil where viewer.isStage && kind == .binary: shot(data ?? Data())
+      case let said? where viewer.isStage && said.range(of: #"^((cut|keep) \d{1,15} \d{1,15}|uncut) \d{1,15}$"#, options: .regularExpression) != nil:
+        let words = said.split(separator: " ")
+        let at = Int(words.last!)!
+        events.add(words[0] == "uncut" ? ["type": "uncut", "at": at] : ["type": "cut", "out": words[0] == "cut", "from": Int(words[1])!, "to": Int(words[2])!, "at": at])
       case let said? where !viewer.isList && viewer.kind != nil: use(said)
       default: break
       }
@@ -809,11 +918,24 @@ final class LiveScreen {
     events.add(["type": "recording", "on": on, "at": Int(Date().timeIntervalSince1970 * 1000)])
   }
 
-  /// The user takes a screenshot: every pixel of the screen as it is now, kept beside the flow. The AI is told of it with
-  /// whatever it does next (src/turn.ts).
+  /// The user takes a screenshot of a moment of the walk: the page sends when it was, and its picture.
+  private func shot(_ message: Data) {
+    let head = message.prefix(9), picture = message.dropFirst(9)
+    guard head.first == 1, picture.starts(with: [0x89, 0x50, 0x4E, 0x47]) else { return }
+    let at = head.dropFirst().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
+    guard at <= UInt64(Date().timeIntervalSince1970 * 1000) else { return }
+    keep(Data(picture), Int(at))
+  }
+
+  /// The user takes a screenshot: every pixel of the screen as it is now.
   private func shoot() {
     let at = Int(Date().timeIntervalSince1970 * 1000), side = events.standing.last { $0["type"] as? String == "side" }?["side"] as? String
     guard let surface = framebuffer.surface(), let picture = png(surface, side: side) else { return }
+    keep(picture, at)
+  }
+
+  /// The user's screenshots are kept beside the flow. The AI is told of each with whatever it does next (src/turn.ts).
+  private func keep(_ picture: Data, _ at: Int) {
     let walk = (try? Data(contentsOf: folder.appendingPathComponent("walk.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
     let place = ((walk?["flow"] as? String).map { URL(fileURLWithPath: $0).deletingLastPathComponent() } ?? folder).appendingPathComponent("by-user-shots")
     let file = place.appendingPathComponent("\(at).png"), untold = folder.appendingPathComponent("shots")
@@ -835,8 +957,10 @@ final class LiveScreen {
 
   private func tick() {
     ticks += 1
-    turn.tick(watched: viewers.values.contains { !$0.isList }, on: !off)
+    turn.tick(watched: viewers.values.contains { !$0.isList }, staged: viewers.values.contains(where: \.isStage), on: !off)
     if ticks % 60 == 0 {
+      let there = turn.aiIsThere
+      if there != aiIsThere { aiIsThere = there; viewers.values.filter { !$0.isList }.forEach { $0.tell(["type": "ai", "there": there]) } }
       // The command that began it was stopped before it could say so, or another has taken its place.
       if ticks >= 600, !isKnown { end(0) }
       if !off, !framebuffer.isBooted {

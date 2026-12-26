@@ -40,9 +40,10 @@ final class CommandServer {
   private let listener: NWListener
   private let token: String
   private let queue = DispatchQueue(label: "runner.net")
-  private let handle: (Request) -> [String: Any]
+  private let handle: (Request) -> [String: Any], leave: () -> Void
 
-  init(port: UInt16, token: String, handle: @escaping (Request) -> [String: Any]) throws {
+  /// `leave`: asked while a command runs, so it is not queued behind it. It is called on a thread of its own.
+  init(port: UInt16, token: String, leave: @escaping () -> Void, handle: @escaping (Request) -> [String: Any]) throws {
     guard let port = NWEndpoint.Port(rawValue: port), !token.isEmpty else { throw Failure(description: "port and token required") }
     let parameters = NWParameters.tcp
     parameters.allowLocalEndpointReuse = true
@@ -50,6 +51,7 @@ final class CommandServer {
     listener = try NWListener(using: parameters)
     self.token = token
     self.handle = handle
+    self.leave = leave
   }
 
   func start() {
@@ -68,6 +70,7 @@ final class CommandServer {
       if let data { buffer.append(data) }
       if let request = Request(buffer) {
         guard request.token == self.token else { return self.send(connection, ["ok": false, "error": "unauthorised"]) }
+        if request.path == "/leave" { self.leave(); return self.send(connection, ["ok": true, "ms": 0]) }
         // XCUI calls belong on the main thread, which the test keeps spinning.
         DispatchQueue.main.async { self.send(connection, self.handle(request)) }
       } else if complete || error != nil || buffer.count > 8 << 20 {

@@ -19,7 +19,7 @@ final class RunnerTests: XCTestCase {
     let idle = Double(environment["CRESCREENDO_RUNNER_IDLE_SECONDS"] ?? "") ?? 1800
     let commands = self.commands
     var last = Date()
-    let server = try CommandServer(port: port, token: environment["CRESCREENDO_RUNNER_TOKEN"] ?? "") { request in
+    let server = try CommandServer(port: port, token: environment["CRESCREENDO_RUNNER_TOKEN"] ?? "", leave: commands.leave) { request in
       last = Date()
       return commands.handle(request)
     }

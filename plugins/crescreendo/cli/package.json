@@ -1,6 +1,6 @@
 {
   "name": "@crescreendo/cli",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "The Crescreendo CLI as the plugin carries it: one bundled file and its image library",
   "license": "MIT",

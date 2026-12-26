@@ -4,7 +4,7 @@ import XCTest
 /// which is how flows store them; rectangles are [x, y, width, height] in points.
 final class Commands {
   /// Bumped when a command or reply changes shape; the Mac-side client refuses a different one.
-  static let protocolVersion = 4
+  static let protocolVersion = 5
   private(set) var finished = false
   private var app: XCUIApplication?
   private var held: String?
@@ -18,6 +18,13 @@ final class Commands {
   private(set) var running = false
   private(set) var issues: [String] = []
 
+  /// The user wants the app: what is done is done, and the screen is not waited for any longer.
+  private let lock = NSLock()
+  private var isLeft = false
+  private var left: Bool { lock.lock(); defer { lock.unlock() }; return isLeft }
+  private func setLeft(_ value: Bool) { lock.lock(); isLeft = value; lock.unlock() }
+  func leave() { setLeft(true) }
+
   /// One recorded XCTest failure: its first line (the rest is a dump of the element tree).
   func record(issue description: String) {
     issues.append(String((description.split(separator: "\n").first ?? "").prefix(400)))
@@ -28,6 +35,7 @@ final class Commands {
     var result: [String: Any]
     issues = []
     placed = nil
+    setLeft(false)
     running = true
     do {
       result = try route(request.path, request.body)
@@ -48,6 +56,15 @@ final class Commands {
     case "/app":
       guard let id = body["bundleId"] as? String else { throw Failure(description: "bundleId required") }
       let launching = body["launch"] as? Bool ?? false
+      // `bring: false`: the user has the app, and where they went with it they stay.
+      if !launching, body["bring"] as? Bool == false, held != id || app?.state != .runningForeground {
+        let app = XCUIApplication(bundleIdentifier: id)
+        leaveToCaller(app)
+        self.app = app
+        held = id
+        frame = app.state == .runningForeground ? app.frame : system.frame
+        return ["state": state(app.state), "frame": rect(frame)]
+      }
       if !launching, let app, held == id, app.state == .runningForeground {
         return ["state": state(app.state), "frame": rect(app.frame)]
       }
@@ -204,7 +221,7 @@ final class Commands {
     var quietSince = acted
     while true {
       var changed: (at: Date, thumb: Grey)?
-      while changed == nil, Date().timeIntervalSince(acted) < window {
+      while changed == nil, !left, Date().timeIntervalSince(acted) < window {
         let now = try screen(app)
         if now.differs(from: before) { changed = (Date(), now.thumbnail(shortSide: Settle.side)) }
       }
@@ -215,7 +232,7 @@ final class Commands {
       let settled = try settle(app, from: changed.thumb, since: changed.at, options)
       let after = try screen(app)
       if after.differs(from: before) { return (seconds(changed.at.timeIntervalSince(acted)), settled, after) }
-      if Date().timeIntervalSince(acted) >= window { return (nil, settled, after) }
+      if left || Date().timeIntervalSince(acted) >= window { return (nil, settled, after) }
       quietSince = Date()
     }
   }
@@ -282,7 +299,7 @@ final class Commands {
   private func settle(_ app: XCUIApplication, from start: Grey, since: Date, _ options: Settle) throws -> [String: Any] {
     let started = Date()
     var reference = start, lastChange = since, frames = 0, changes = 0
-    var tree: String? = options.tree ? try? digest(app) : nil
+    var tree: String? = options.tree && !left ? try? digest(app) : nil
     let treeKnown = tree != nil
     var lastTreeChange = since
     func reply(_ settled: Bool, _ how: String) -> [String: Any] {
@@ -290,6 +307,7 @@ final class Commands {
        "tree": options.tree ? (treeKnown ? "read" : "unavailable") : "unchecked"]
     }
     while true {
+      if left { return reply(false, "unsettled") }
       let now = Date()
       let still = now.timeIntervalSince(lastChange) >= options.quiet
       let treeStill = now.timeIntervalSince(lastTreeChange)

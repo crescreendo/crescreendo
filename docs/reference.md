@@ -33,7 +33,7 @@ The uploader checks content SHA-256, size, destination origin and upload path. I
 
 Use the connected MCP tool schemas as the live contract. `create_draft` returns an editor URL and revision. `apply_project_revision` requires the current revision/hash and an idempotent request ID. Recheck `get_project.aiAccess` before edits.
 
-`render_project` captures in the open editor tab with the account's session. Keep the requested document and language open. It and `get_render_result` identify the exact rendered revision and every frame. Pixel comparisons diagnose differences, not aesthetic quality.
+`render_project` captures in the open editor tab, signed in to the user's account. Keep the requested document and language open. It and `get_render_result` identify the exact rendered revision and every frame. Pixel comparisons diagnose differences, not aesthetic quality.
 
 ## The bundled CLI
 

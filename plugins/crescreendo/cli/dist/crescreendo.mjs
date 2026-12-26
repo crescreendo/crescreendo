@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Crescreendo CLI 0.2.0 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
+// Crescreendo CLI 0.3.0 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
 // bundled by esbuild without minifying. The image library sharp is loaded from ../node_modules.
 var __defProp = Object.defineProperty;
 var __export = (target2, all) => {
@@ -10,7 +10,7 @@ var __export = (target2, all) => {
 // packages/cli/src/public-cli.ts
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { basename as basename4, dirname as dirname9, resolve as resolve10 } from "node:path";
+import { basename as basename5, dirname as dirname9, resolve as resolve10 } from "node:path";
 
 // packages/cli/src/files.ts
 import { createHash } from "node:crypto";
@@ -21163,7 +21163,9 @@ var appRunSchema = external_exports.object({
     shot: external_exports.string().min(1).max(600).optional().describe("Lossless screenshot of the settled screen, relative to the take."),
     note: common.note,
     section: common.section,
-    best: external_exports.number().min(0).optional().describe("Seconds into the recording: the frame that shows the section best.")
+    best: external_exports.number().min(0).optional().describe("Seconds into the recording: the frame that shows the section best."),
+    cutUntil: external_exports.number().min(0).optional().describe("Seconds into the recording: the user took it out from this step up to here."),
+    cutFrom: external_exports.number().min(0).optional().describe("Seconds into the recording: the user took it out from here up to the next step.")
   }).strict()),
   stopped: external_exports.object({ at: external_exports.number().min(0), reason: external_exports.string().max(200).optional() }).strict().optional()
 }).strict();
@@ -22907,11 +22909,21 @@ async function uploadCloudResource(input2) {
 }
 
 // packages/cli/src/keyframe-video.ts
-import { execFile as execFile3 } from "node:child_process";
-import { promisify as promisify3 } from "node:util";
-import { copyFile, mkdir as mkdir4, mkdtemp as mkdtemp2, readFile, readdir as readdir3, rm as rm4, writeFile as writeFile2 } from "node:fs/promises";
+import { execFile as execFile4 } from "node:child_process";
+import { promisify as promisify4 } from "node:util";
+import { copyFile, mkdir as mkdir5, mkdtemp as mkdtemp2, readFile as readFile2, readdir as readdir4, rm as rm5, writeFile as writeFile3 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname as dirname4, join as join5, resolve as resolve3 } from "node:path";
+import { dirname as dirname4, join as join6, resolve as resolve3 } from "node:path";
+import sharp6 from "sharp";
+
+// packages/cli/src/live-screen.ts
+import { execFile as execFile3, spawn as spawn2 } from "node:child_process";
+import { createHash as createHash2, randomBytes } from "node:crypto";
+import { appendFileSync, existsSync as existsSync2, writeFileSync } from "node:fs";
+import { mkdir as mkdir4, readFile, readdir as readdir3, rename as rename3, rm as rm4, stat, writeFile as writeFile2 } from "node:fs/promises";
+import { join as join5 } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify as promisify3 } from "node:util";
 import sharp5 from "sharp";
 
 // packages/cli/src/simulator.ts
@@ -23217,6 +23229,223 @@ async function openUrl(udid, url2) {
   await simctl("openurl", udid, url2);
 }
 
+// packages/cli/src/live-screen.ts
+var run3 = promisify3(execFile3);
+var source = fileURLToPath(new URL("../live-screen/LiveScreen.swift", import.meta.url));
+var directory = join5(localCache, "live-screen");
+var runFolder = (udid) => join5(directory, "runs", udid);
+function tellLive(udid, event) {
+  const folder = runFolder(udid);
+  if (!existsSync2(folder)) return;
+  try {
+    appendFileSync(join5(folder, "events.jsonl"), `${JSON.stringify(event)}
+`);
+  } catch {
+  }
+}
+var liveStep = (flowPath, id) => `${createHash2("sha256").update(flowPath).digest("hex").slice(0, 8)}-${id}`;
+async function tellSection(flowPath, section) {
+  const steps = section.steps.map((id) => liveStep(flowPath, id)), best = section.best.map((id) => liveStep(flowPath, id));
+  for (const udid of await readdir3(join5(directory, "runs")).catch(() => [])) {
+    const events = await eventsOf(udid).catch(() => []);
+    if (events.some((event) => event.type === "step" && steps.includes(event.id))) tellLive(udid, { type: "section", name: section.name, steps, best });
+  }
+}
+async function program(xcode) {
+  const key = createHash2("sha256").update(await readFile(source)).update(xcode).digest("hex").slice(0, 16);
+  const built = join5(directory, key);
+  if (await stat(built).then(() => true, () => false)) return built;
+  await mkdir4(directory, { recursive: true });
+  const working = `${built}.building-${process.pid}`;
+  try {
+    await run3("xcrun", ["swiftc", "-O", source, "-o", working], { maxBuffer: 16 << 20 });
+  } catch (error62) {
+    await rm4(working, { force: true });
+    throw new Error(`live-screen-build-failed
+${String(error62.stderr ?? error62).split("\n").filter((line) => /error:/.test(line)).slice(0, 5).join("\n")}`);
+  }
+  await rename3(working, built);
+  for (const name of await readdir3(directory)) if (/^[0-9a-f]{16}$/.test(name) && name !== key) await rm4(join5(directory, name), { force: true });
+  return built;
+}
+var eventsOf = async (udid) => (await readFile(join5(runFolder(udid), "events.jsonl"), "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+async function pausesSince(udid, startedAt) {
+  const pauses = [], seconds2 = (at) => Math.round((at - startedAt) / 100) / 10;
+  for (const event of await eventsOf(udid).catch(() => [])) {
+    if (event.type !== "recording" || event.at < startedAt) continue;
+    if (!event.on) pauses.push([seconds2(event.at), null]);
+    else if (pauses.length) pauses.at(-1)[1] ??= seconds2(event.at);
+  }
+  return pauses;
+}
+async function cutsSince(udid, startedAt) {
+  let cuts = [];
+  for (const event of await eventsOf(udid).catch(() => [])) {
+    if (event.type === "walk") cuts = [];
+    else if (event.type === "cut") cuts.push(event);
+    else if (event.type === "uncut") cuts = cuts.filter(({ at }) => at !== event.at);
+  }
+  let taken = [];
+  for (const { out, from, to } of cuts) {
+    if (out) {
+      const met = taken.filter((cut) => cut[1] >= from && cut[0] <= to);
+      taken = [...taken.filter((cut) => !met.includes(cut)), [Math.min(from, ...met.map((cut) => cut[0])), Math.max(to, ...met.map((cut) => cut[1]))]];
+    } else taken = taken.flatMap(([start, end]) => [[start, Math.min(end, from)], [Math.max(start, to), end]]).filter(([start, end]) => start < end);
+  }
+  const seconds2 = (at) => Math.max(0, (at - startedAt) / 1e3);
+  return taken.filter(([, to]) => to > startedAt).map(([from, to]) => [seconds2(from), seconds2(to)]).sort((a, b) => a[0] - b[0]);
+}
+async function currentRun(udid) {
+  const folder = runFolder(udid);
+  try {
+    const now = JSON.parse(await readFile(join5(folder, "run.json"), "utf8"));
+    if (!(await run3("ps", ["-o", "command=", "-p", String(now.pid)])).stdout.includes(directory)) return null;
+    const watching2 = JSON.parse(await readFile(join5(folder, "watching.json"), "utf8").catch(() => '{"stages":0}'));
+    return { ...now, udid, ...watching2 };
+  } catch {
+    return null;
+  }
+}
+async function currentRuns() {
+  const udids = await readdir3(join5(directory, "runs")).catch(() => []);
+  return (await Promise.all(udids.map(currentRun))).filter((now) => now !== null);
+}
+async function startRun(udid, origin2) {
+  const [xcode, developer] = await Promise.all([run3("xcodebuild", ["-version"]), run3("xcode-select", ["-p"])]).then(
+    (all) => all.map((result) => result.stdout.trim()),
+    () => {
+      throw new Error("xcode-missing: install Xcode and run `xcode-select -s /Applications/Xcode.app`");
+    }
+  );
+  const [built] = await Promise.all([program(xcode), bootDevice(udid)]);
+  const folder = runFolder(udid), key = randomBytes(24).toString("hex"), before = await currentRun(udid);
+  if (before) process.kill(before.pid);
+  await rm4(folder, { recursive: true, force: true });
+  await mkdir4(folder, { recursive: true, mode: 448 });
+  writeFileSync(join5(folder, "events.jsonl"), "");
+  const child2 = spawn2(built, [developer, udid, origin2, folder], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LIVE_SCREEN_TOKEN: key, LIVE_SCREEN_NODE: process.execPath, LIVE_SCREEN_TOOLS: process.argv[1] } });
+  const said = await new Promise((done) => {
+    const late = setTimeout(() => done({ error: "live-screen-start-timeout" }), 6e4);
+    child2.once("error", (error62) => {
+      clearTimeout(late);
+      done({ error: `live-screen-start:${error62.message}` });
+    });
+    child2.once("exit", (code) => {
+      clearTimeout(late);
+      done({ error: `live-screen-ended:${code}` });
+    });
+    let text = "";
+    child2.stdout.on("data", (part) => {
+      text += part;
+      const line = /^(.*)\n/.exec(text);
+      if (line) {
+        clearTimeout(late);
+        done(JSON.parse(line[1]));
+      }
+    });
+  });
+  if (!said.port) {
+    child2.kill();
+    await rm4(folder, { recursive: true, force: true });
+    throw new Error(said.error ?? "live-screen-start");
+  }
+  child2.stdout.destroy();
+  child2.removeAllListeners();
+  child2.unref();
+  const started = { pid: child2.pid, port: said.port, key, origin: origin2 };
+  await writeFile2(join5(folder, "run.json"), JSON.stringify(started), { mode: 384 });
+  return started;
+}
+async function simLive(input2) {
+  const address = new URL(input2.address.replace(/^https:\/\/www\./, "https://"));
+  const local = address.protocol === "http:" && address.hostname === "localhost";
+  if (!local && !(address.protocol === "https:" && address.hostname === "crescreendo.com")) throw new Error("crescreendo-address-required: pass the set's editorUrl, or `appOrigin` from get_capabilities");
+  const set2 = /^\/(?:[a-z]{2}\/)?dashboard\/apps\/[^/]+\/edit$/.test(address.pathname);
+  const device = input2.device ? await resolveDevice(input2.device) : null;
+  const at = (path2, live2) => ({ url: `${address.origin}${path2}#live=${live2.port}.${live2.key}` });
+  if (set2) {
+    const runs = (await currentRuns()).filter((now2) => now2.origin === address.origin && (!device || now2.udid === device.udid));
+    const waiting = runs.filter((now2) => now2.stages > 0);
+    if (waiting.length > 1) throw new Error(`device-needed: sets are awaited from ${waiting.length} Simulators; pass --device <udid>`);
+    if (waiting[0]) {
+      tellLive(waiting[0].udid, { type: "open", path: address.pathname });
+      return { shown: "The page that shows the Simulator opens the set by itself. Do not open another." };
+    }
+    if (runs.length !== 1) return { url: input2.address };
+    tellLive(runs[0].udid, { type: "open", path: address.pathname });
+    return at(address.pathname, runs[0]);
+  }
+  const { udid } = device ?? await resolveDevice();
+  if (isAndroid(udid)) throw new Error("live-ios-only: the editor shows the iOS Simulator live, not an Android emulator");
+  const now = await currentRun(udid), kept = now?.origin === address.origin ? now : null;
+  const live = kept ?? await startRun(udid, address.origin);
+  if (input2.fresh) tellLive(udid, { type: "start", at: Date.now() });
+  if (input2.name) tellLive(udid, { type: "app", name: input2.name });
+  return kept?.stages ? { shown: "A page shows it already." } : at("/dashboard/apps/live/edit", live);
+}
+var SITE = process.env.CRESCREENDO_TEST_ORIGIN ?? "https://crescreendo.com";
+var workFile = (udid) => join5(runFolder(udid), "working-folder");
+async function workedOn(folder) {
+  const udids = await readdir3(join5(directory, "runs")).catch(() => []);
+  if (!folder) return udids.length === 1 ? udids : [];
+  const inFolder = await Promise.all(udids.map((udid) => readFile(workFile(udid), "utf8").then((work) => folder === work || folder.startsWith(`${work}/`), () => false)));
+  return udids.filter((_, i2) => inFolder[i2]);
+}
+async function watchWork(udid, work) {
+  if (isAndroid(udid)) return void 0;
+  const opening = join5(directory, "opening", udid);
+  try {
+    await mkdir4(join5(directory, "opening"), { recursive: true });
+    if (await stat(opening).then(({ mtimeMs }) => Date.now() - mtimeMs > 9e4, () => false)) await rm4(opening, { recursive: true, force: true });
+    await mkdir4(opening);
+  } catch (error62) {
+    return error62.code === "EEXIST" ? void 0 : `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
+  }
+  try {
+    const now = await currentRun(udid);
+    if (now?.origin === SITE) {
+      const folder = await readFile(workFile(udid), "utf8").catch(() => null);
+      if (!work.folder || work.folder === folder) return void 0;
+      if (!folder) {
+        await writeFile2(workFile(udid), work.folder);
+        return void 0;
+      }
+    }
+    for (const name of ["walk.json", "user", "shots"]) await rm4(join5(runFolder(udid), name), { recursive: true, force: true });
+    const live = await simLive({ address: SITE, device: udid, name: work.name, fresh: true });
+    await (work.folder ? writeFile2(workFile(udid), work.folder) : rm4(workFile(udid), { force: true }));
+    if ("url" in live) await run3("open", [live.url]);
+    return `The user's browser shows the Simulator. If they closed it and want it back, run \`crescreendo sim live ${SITE}\` and open the url it gives.`;
+  } catch (error62) {
+    const made = await currentRun(udid);
+    if (made) {
+      process.kill(made.pid);
+      await rm4(runFolder(udid), { recursive: true, force: true });
+    }
+    return `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
+  } finally {
+    await rm4(opening, { recursive: true, force: true });
+  }
+}
+var pixels = async (path2) => createHash2("sha256").update(await sharp5(path2).ensureAlpha().raw().toBuffer()).digest("hex");
+async function tellUpload(path2, sha2562) {
+  try {
+    const { width, height, exif } = await sharp5(path2).metadata();
+    const runs = (await currentRuns()).filter((now) => now.width && (width === now.width && height === now.height || width === now.height && height === now.width));
+    if (!runs.length) return;
+    const sent = await pixels(path2);
+    let from;
+    for (const { udid } of runs) for (const event of await eventsOf(udid)) if (event.type === "capture" && await pixels(event.path).catch(() => null) === sent) from = udid;
+    if (!from) {
+      if (!exif || runs.length > 1) return;
+      from = runs[0].udid;
+      tellLive(from, { type: "capture", id: "upload", path: path2, at: Date.now() });
+    }
+    tellLive(from, { type: "upload", sha256: sha2562 });
+  } catch {
+  }
+}
+
 // packages/cli/src/keyframes.ts
 var VISIBLE_CHANGE = 2e-3;
 var SETTLED_SECONDS = 1;
@@ -23316,11 +23545,11 @@ function selectKeyframes(scan, options = {}) {
 var round2 = (value) => Math.round(value * 100) / 100;
 
 // packages/cli/src/keyframe-video.ts
-var run3 = promisify3(execFile3);
+var run4 = promisify4(execFile4);
 var BIG_OUTPUT = 1024 * 1024 * 1024;
 async function works(command, args) {
   try {
-    await run3(command, args, { timeout: 3e4 });
+    await run4(command, args, { timeout: 3e4 });
     return true;
   } catch {
     return false;
@@ -23333,7 +23562,7 @@ function framesFrom(times, gray, size) {
 var ffmpegReader = {
   name: "ffmpeg",
   async scan(video) {
-    const probe = JSON.parse((await run3("ffprobe", [
+    const probe = JSON.parse((await run4("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -23346,7 +23575,7 @@ var ffmpegReader = {
     ])).stdout);
     const width = Number(probe.streams?.[0]?.width), height = Number(probe.streams?.[0]?.height);
     if (!(width > 0 && height > 0)) throw new Error("keyframe-video-unreadable");
-    const times = (await run3("ffprobe", [
+    const times = (await run4("ffprobe", [
       "-v",
       "error",
       "-select_streams",
@@ -23358,7 +23587,7 @@ var ffmpegReader = {
       video
     ], { maxBuffer: BIG_OUTPUT })).stdout.split("\n").map((line) => Number.parseFloat(line)).filter(Number.isFinite);
     const thumb = thumbnailSize(width, height);
-    const { stdout } = await run3("ffmpeg", [
+    const { stdout } = await run4("ffmpeg", [
       "-v",
       "error",
       "-i",
@@ -23378,7 +23607,7 @@ var ffmpegReader = {
   async extract(video, _scan, frameIndexes, directory2) {
     if (!frameIndexes.length) return [];
     const order = [...frameIndexes].sort((a, b) => a - b);
-    await run3("ffmpeg", [
+    await run4("ffmpeg", [
       "-v",
       "error",
       "-i",
@@ -23389,9 +23618,9 @@ var ffmpegReader = {
       "passthrough",
       "-frames:v",
       String(order.length),
-      join5(directory2, "frame-%04d.png")
+      join6(directory2, "frame-%04d.png")
     ]);
-    const files2 = order.map((_, i2) => join5(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
+    const files2 = order.map((_, i2) => join6(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
     return frameIndexes.map((index) => files2[order.indexOf(index)]);
   }
 };
@@ -23459,20 +23688,20 @@ Task {
 done.wait()
 `;
 function avfoundationReader(workspace) {
-  const script2 = join5(workspace, "reader.swift");
+  const script2 = join6(workspace, "reader.swift");
   const swift = async (args) => {
-    await writeFile2(script2, SWIFT_READER);
-    return run3("xcrun", ["swift", script2, ...args], { maxBuffer: BIG_OUTPUT, timeout: 30 * 60 * 1e3 });
+    await writeFile3(script2, SWIFT_READER);
+    return run4("xcrun", ["swift", script2, ...args], { maxBuffer: BIG_OUTPUT, timeout: 30 * 60 * 1e3 });
   };
   return {
     name: "avfoundation",
     async scan(video) {
-      const prefix = join5(workspace, "scan");
+      const prefix = join6(workspace, "scan");
       const probe = JSON.parse((await swift(["probe", video])).stdout);
       const thumb = thumbnailSize(probe.width, probe.height);
       await swift(["scan", video, String(thumb.width), String(thumb.height), prefix]);
-      const meta3 = JSON.parse(await readFile(`${prefix}.json`, "utf8"));
-      const frames = framesFrom(meta3.times, await readFile(`${prefix}.gray`), thumb.width * thumb.height);
+      const meta3 = JSON.parse(await readFile2(`${prefix}.json`, "utf8"));
+      const frames = framesFrom(meta3.times, await readFile2(`${prefix}.gray`), thumb.width * thumb.height);
       return { width: meta3.width, height: meta3.height, duration: meta3.duration, thumbWidth: thumb.width, thumbHeight: thumb.height, frames };
     },
     async extract(video, scan, frameIndexes, directory2) {
@@ -23481,7 +23710,7 @@ function avfoundationReader(workspace) {
         return String(t + (next - t) / 2);
       });
       if (times.length) await swift(["extract", video, directory2, ...times]);
-      return frameIndexes.map((_, i2) => join5(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
+      return frameIndexes.map((_, i2) => join6(directory2, `frame-${String(i2 + 1).padStart(4, "0")}.png`));
     }
   };
 }
@@ -23499,7 +23728,7 @@ function label(text, width) {
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${LABEL_HEIGHT}"><text x="2" y="23" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#ffffff">${safe}</text></svg>`);
 }
 async function contactSheet(stills, target2) {
-  const first = await sharp5(stills[0].file).metadata();
+  const first = await sharp6(stills[0].file).metadata();
   const shape = (first.width ?? 1) > (first.height ?? 1) ? "landscape" : "portrait";
   const cell = CELL_WIDTH[shape], columns = Math.min(COLUMNS[shape], stills.length);
   const cellHeight = Math.round(cell * (first.height ?? 1) / (first.width ?? 1));
@@ -23507,10 +23736,10 @@ async function contactSheet(stills, target2) {
   const composite = [];
   for (const [i2, still] of stills.entries()) {
     const left = GAP + i2 % columns * (cell + GAP), top = GAP + Math.floor(i2 / columns) * (cellHeight + LABEL_HEIGHT + GAP);
-    composite.push({ input: await sharp5(still.file).resize(cell, cellHeight, { fit: "contain", background: "#1b1b1b" }).png().toBuffer(), left, top });
+    composite.push({ input: await sharp6(still.file).resize(cell, cellHeight, { fit: "contain", background: "#1b1b1b" }).png().toBuffer(), left, top });
     composite.push({ input: label(still.caption, cell), left, top: top + cellHeight });
   }
-  await sharp5({ create: {
+  await sharp6({ create: {
     width: GAP + columns * (cell + GAP),
     height: GAP + rows * (cellHeight + LABEL_HEIGHT + GAP),
     channels: 3,
@@ -23519,19 +23748,44 @@ async function contactSheet(stills, target2) {
 }
 async function readRun(path2) {
   try {
-    const run10 = JSON.parse(await readFile(path2, "utf8"));
+    const run10 = JSON.parse(await readFile2(path2, "utf8"));
     return run10.format === "crescreendo.app-run-1" && Array.isArray(run10.steps) ? run10 : null;
   } catch {
     return null;
   }
 }
+function withoutCuts(scan, cuts) {
+  const goneBefore = (t) => cuts.reduce((gone, [from, to]) => gone + Math.max(0, Math.min(t, to) - from), 0);
+  const frames = scan.frames.flatMap(({ t, pixels: pixels2 }, index) => {
+    const next = scan.frames[index + 1]?.t ?? scan.duration;
+    let shown = t;
+    for (const [from, to] of cuts) if (shown >= from && shown < to) shown = to;
+    return shown > t && shown >= next ? [] : [{ t: shown - goneBefore(shown), pixels: pixels2, index, shown }];
+  });
+  return { ...scan, duration: scan.duration - goneBefore(scan.duration), frames };
+}
+var isCut = (run10, index) => (run10.steps[index].cutUntil ?? -1) >= (run10.steps[index + 1]?.at ?? run10.stopped?.at ?? Infinity);
+async function cutTake(run10, runPath) {
+  const take = await readFile2(join6(dirname4(runPath), "take.json"), "utf8").then((text) => JSON.parse(text), () => null);
+  const cuts = take ? await cutsSince(take.device, take.startedAt) : [], within2 = 0.1;
+  run10.steps = run10.steps.map(({ cutUntil: _until, cutFrom: _from, ...step }, index) => {
+    const start = index ? step.at : 0, end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? Infinity;
+    let first = start, last = end;
+    for (const [from, to] of cuts) {
+      if (from <= first + within2 && to > first + within2) first = to >= end - within2 ? end : to;
+      if (to >= last - within2 && from < last - within2) last = from <= start + within2 ? start : from;
+    }
+    const seconds2 = (at) => Math.round(at * 1e3) / 1e3;
+    return first >= last ? { ...step, cutUntil: end } : { ...step, ...first > start ? { cutUntil: seconds2(first) } : {}, ...last < end ? { cutFrom: seconds2(last) } : {} };
+  });
+}
 async function nameSections(run10, runPath) {
   if (!run10.flow) return /* @__PURE__ */ new Set();
   const path2 = resolve3(dirname4(runPath), run10.flow);
-  const flow = await readFile(path2, "utf8").then((text) => parseAppFlow(JSON.parse(text)), () => null);
+  const flow = await readFile2(path2, "utf8").then((text) => parseAppFlow(JSON.parse(text)), () => null);
   if (!flow) return /* @__PURE__ */ new Set();
   const walked = new Map(flow.steps.map((step) => [step.id, step]));
-  const unnamed = run10.steps.filter(({ id }) => walked.has(id) && !walked.get(id).section).map(({ id }) => id);
+  const unnamed = run10.steps.filter(({ id }, index) => walked.has(id) && !walked.get(id).section && !isCut(run10, index)).map(({ id }) => id);
   if (unnamed.length) throw new Error(`sections-unnamed: ${unnamed.join(", ")} are in no section yet. Name what the user does or gets there, with the step whose screen shows it best: crescreendo sim section "<name>" --best <step> [--to <last step>] --flow ${path2}`);
   run10.steps = run10.steps.map(({ best: _best, ...step }) => {
     const section = walked.get(step.id)?.section;
@@ -23541,36 +23795,49 @@ async function nameSections(run10, runPath) {
 }
 async function extractKeyframes(options) {
   const video = resolve3(options.video), directory2 = resolve3(options.directory);
-  const runPath = resolve3(options.run ?? join5(dirname4(video), "run.json"));
+  const runPath = resolve3(options.run ?? join6(dirname4(video), "run.json"));
   const run10 = await readRun(runPath);
   if (options.run && !run10) throw new Error(`keyframe-run-unreadable: ${runPath}`);
+  if (run10) await cutTake(run10, runPath);
   const bestSteps = run10 ? await nameSections(run10, runPath) : /* @__PURE__ */ new Set();
   const rotate = options.rotate ?? (run10?.orientation ? uprightDegrees(run10.orientation) : 0);
   if (![0, 90, 180, 270].includes(rotate)) throw new Error("keyframe-rotate-invalid: use 0, 90, 180 or 270");
-  const existing = await readdir3(directory2).catch(() => []);
+  const existing = await readdir4(directory2).catch(() => []);
   if (existing.length) throw new Error("keyframe-output-not-empty: choose a new directory");
-  const workspace = await mkdtemp2(join5(tmpdir(), "keyframes-"));
+  const workspace = await mkdtemp2(join6(tmpdir(), "keyframes-"));
   try {
     const reader = await chooseReader(workspace);
     const scan = await reader.scan(video);
-    const candidates = selectKeyframes(scan, { limit: options.limit ?? DEFAULT_KEYFRAME_LIMIT });
+    const taken = [];
+    for (const [index, { at, cutUntil, cutFrom }] of (run10?.steps ?? []).entries()) {
+      const end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
+      for (const [from, to] of [[index ? at : 0, cutUntil], [cutFrom, end]]) {
+        const last = taken.at(-1);
+        if (from === void 0 || to === void 0) continue;
+        if (last && last[1] >= from) last[1] = Math.max(last[1], to);
+        else taken.push([from, to]);
+      }
+    }
+    const left = withoutCuts(scan, taken);
+    if (scan.frames.length && !left.frames.length) throw new Error("recording-cut: the user took all of this take out; record it again");
+    const candidates = selectKeyframes(left, { limit: options.limit ?? DEFAULT_KEYFRAME_LIMIT }).map((candidate) => ({ ...candidate, frameIndex: left.frames[candidate.frameIndex].index, t: left.frames[candidate.frameIndex].shown }));
     if (!candidates.length) throw new Error("keyframe-video-empty");
     const best = /* @__PURE__ */ new Set();
     for (const [index, step] of (run10?.steps ?? []).entries()) {
-      if (!bestSteps.has(step.id)) continue;
-      const end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
-      const left = Math.max(0, scan.frames.filter((frame) => frame.t < end).length - 1);
-      let shown = candidates.filter((candidate) => candidate.frameIndex <= left && frameDistance(scan.frames[candidate.frameIndex].pixels, scan.frames[left].pixels) <= VISIBLE_CHANGE).at(-1);
-      if (!shown) candidates.push(shown = { frameIndex: left, t: scan.frames[left].t, kind: "moment", rest: 0 });
+      if (!bestSteps.has(step.id) || isCut(run10, index)) continue;
+      const end = step.cutFrom ?? run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
+      const last = Math.max(0, scan.frames.filter((frame) => frame.t < end).length - 1), lastAt = Math.max(scan.frames[last].t, step.cutUntil ?? 0);
+      let shown = candidates.filter((candidate) => candidate.frameIndex <= last && frameDistance(scan.frames[candidate.frameIndex].pixels, scan.frames[last].pixels) <= VISIBLE_CHANGE).at(-1);
+      if (!shown) candidates.push(shown = { frameIndex: last, t: lastAt, kind: "moment", rest: 0 });
       best.add(shown.frameIndex);
       const steps = run10.steps;
       let first = index;
       while (first > 0 && steps[first - 1].section === step.section) first--;
-      step.best = shown.t < steps[first].at ? scan.frames[left].t : shown.t;
+      step.best = shown.t < steps[first].at ? lastAt : shown.t;
     }
     candidates.sort((a, b) => a.t - b.t);
     const raw = await reader.extract(video, scan, candidates.map((c) => c.frameIndex), workspace);
-    await mkdir4(join5(directory2, "frames"), { recursive: true });
+    await mkdir5(join6(directory2, "frames"), { recursive: true });
     const stills = [];
     const settledFrame = (step) => (scan.frames.filter((frame) => frame.t <= step.settled + 1e-3).at(-1) ?? scan.frames[0]).pixels;
     const sameScreen = (step, pixels2) => step.settled !== null && frameDistance(settledFrame(step), pixels2) <= VISIBLE_CHANGE;
@@ -23582,22 +23849,22 @@ async function extractKeyframes(options) {
     const shotOf = (step) => step?.shot && step.settled !== null ? { step, path: resolve3(dirname4(runPath), step.shot) } : null;
     const shotsUsed = /* @__PURE__ */ new Set();
     for (const [i2, candidate] of candidates.entries()) {
-      const file2 = join5("frames", `${String(i2 + 1).padStart(2, "0")}-${candidate.t.toFixed(2)}s.png`);
+      const file2 = join6("frames", `${String(i2 + 1).padStart(2, "0")}-${candidate.t.toFixed(2)}s.png`);
       const pixels2 = scan.frames[candidate.frameIndex].pixels;
       const step = stepAt(candidate.t, pixels2);
       const shot = shotOf(step);
       const fromShot = shot && !shotsUsed.has(shot.step.id) && sameScreen(shot.step, pixels2);
       if (fromShot) {
         shotsUsed.add(shot.step.id);
-        await copyFile(shot.path, join5(directory2, file2));
+        await copyFile(shot.path, join6(directory2, file2));
       } else {
-        await sharp5(raw[i2]).rotate(rotate).png().toFile(join5(directory2, file2));
+        await sharp6(raw[i2]).rotate(rotate).png().toFile(join6(directory2, file2));
       }
       stills.push({ number: i2 + 1, file: file2, ...candidate, ...named2(step), ...best.has(candidate.frameIndex) ? { best: true } : {}, ...fromShot ? { from: "shot" } : {} });
     }
     const offered = candidates.map((candidate) => scan.frames[candidate.frameIndex].pixels);
     for (const [index, step] of (run10?.steps ?? []).entries()) {
-      if (!step.shot || step.settled === null || stills.some((still) => still.step === step.id)) continue;
+      if (!step.shot || step.settled === null || taken.some(([from, to]) => step.settled >= from && step.settled < to) || stills.some((still) => still.step === step.id)) continue;
       const settledPixels = settledFrame(step);
       const same = offered.findIndex((other) => frameDistance(other, settledPixels) <= VISIBLE_CHANGE);
       if (same >= 0) {
@@ -23609,14 +23876,14 @@ async function extractKeyframes(options) {
       const shot = resolve3(dirname4(runPath), step.shot);
       const end = run10.steps[index + 1]?.at ?? run10.stopped?.at ?? scan.duration;
       const number4 = stills.length + 1;
-      const file2 = join5("frames", `${String(number4).padStart(2, "0")}-${step.settled.toFixed(2)}s.png`);
-      await copyFile(shot, join5(directory2, file2));
+      const file2 = join6("frames", `${String(number4).padStart(2, "0")}-${step.settled.toFixed(2)}s.png`);
+      await copyFile(shot, join6(directory2, file2));
       stills.push({ number: number4, file: file2, t: step.settled, kind: "settled", rest: Math.max(0, Math.round((end - step.settled) * 1e3) / 1e3), ...named2(step), from: "shot" });
     }
     await contactSheet(stills.map((s) => ({
-      file: join5(directory2, s.file),
+      file: join6(directory2, s.file),
       caption: `#${s.number}  ${s.t.toFixed(1)}s  ${s.kind === "settled" ? `rested ${s.rest.toFixed(1)}s` : "in motion"}${s.step ? `  ${s.step}` : ""}`
-    })), join5(directory2, "contact-sheet.png"));
+    })), join6(directory2, "contact-sheet.png"));
     const result = {
       video,
       reader: reader.name,
@@ -23625,22 +23892,23 @@ async function extractKeyframes(options) {
       size: rotate % 180 ? { width: scan.height, height: scan.width } : { width: scan.width, height: scan.height },
       contactSheet: "contact-sheet.png",
       ...run10 ? { run: runPath, rotated: rotate } : {},
+      ...taken.length ? { cut: `The user took ${taken.map(([from, to]) => `${from}–${to} s`).join(", ")} out of the recording: nothing is proposed from there.` } : {},
       candidates: stills.map(({ frameIndex: _frameIndex, ...still }) => still)
     };
-    if (run10) await writeFile2(runPath, JSON.stringify(run10, null, 2) + "\n");
-    await writeFile2(join5(directory2, "keyframes.json"), `${JSON.stringify(result, null, 2)}
+    if (run10) await writeFile3(runPath, JSON.stringify(run10, null, 2) + "\n");
+    await writeFile3(join6(directory2, "keyframes.json"), `${JSON.stringify(result, null, 2)}
 `);
     return { directory: directory2, ...result };
   } finally {
-    await rm4(workspace, { recursive: true, force: true });
+    await rm5(workspace, { recursive: true, force: true });
   }
 }
 
 // packages/cli/src/app-sim.ts
-import { execFile as execFile8 } from "node:child_process";
-import { cp, mkdir as mkdir10, readFile as readFile7, readdir as readdir9, rm as rm11, stat as stat4, writeFile as writeFile9 } from "node:fs/promises";
-import { basename as basename2, dirname as dirname5, extname, isAbsolute, join as join13, relative as relative2, resolve as resolve5 } from "node:path";
-import { promisify as promisify8 } from "node:util";
+import { execFile as execFile9 } from "node:child_process";
+import { cp, mkdir as mkdir10, readFile as readFile7, readdir as readdir9, rename as rename5, rm as rm11, stat as stat4, writeFile as writeFile9 } from "node:fs/promises";
+import { basename as basename3, dirname as dirname5, extname, isAbsolute, join as join13, relative as relative2, resolve as resolve5 } from "node:path";
+import { promisify as promisify9 } from "node:util";
 
 // packages/cli/src/android-runner.ts
 import { createHash as createHash3, randomBytes as randomBytes2 } from "node:crypto";
@@ -23753,7 +24021,7 @@ function fingerprint(seen) {
 }
 
 // packages/cli/src/grey.ts
-import sharp6 from "sharp";
+import sharp7 from "sharp";
 var Grey = class _Grey {
   constructor(width, height, pixels2) {
     this.width = width;
@@ -23764,11 +24032,11 @@ var Grey = class _Grey {
   height;
   pixels;
   static async read(png) {
-    const { data, info } = await sharp6(png).greyscale().raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp7(png).greyscale().raw().toBuffer({ resolveWithObject: true });
     return new _Grey(info.width, info.height, data);
   }
   png() {
-    return sharp6(this.pixels, { raw: { width: this.width, height: this.height, channels: 1 } }).toColourspace("b-w").png().toBuffer();
+    return sharp7(this.pixels, { raw: { width: this.width, height: this.height, channels: 1 } }).toColourspace("b-w").png().toBuffer();
   }
   crop([x2, y, w, h]) {
     const within2 = (value, least, most) => Math.max(least, Math.min(most, Math.round(value)));
@@ -23874,214 +24142,6 @@ var Grey = class _Grey {
   }
 };
 
-// packages/cli/src/live-screen.ts
-import { execFile as execFile4, spawn as spawn2 } from "node:child_process";
-import { createHash as createHash2, randomBytes } from "node:crypto";
-import { appendFileSync, existsSync as existsSync2, writeFileSync } from "node:fs";
-import { mkdir as mkdir5, readFile as readFile2, readdir as readdir4, rename as rename3, rm as rm5, stat, writeFile as writeFile3 } from "node:fs/promises";
-import { join as join6 } from "node:path";
-import { fileURLToPath } from "node:url";
-import { promisify as promisify4 } from "node:util";
-import sharp7 from "sharp";
-var run4 = promisify4(execFile4);
-var source = fileURLToPath(new URL("../live-screen/LiveScreen.swift", import.meta.url));
-var directory = join6(localCache, "live-screen");
-var runFolder = (udid) => join6(directory, "runs", udid);
-function tellLive(udid, event) {
-  const folder = runFolder(udid);
-  if (!existsSync2(folder)) return;
-  try {
-    appendFileSync(join6(folder, "events.jsonl"), `${JSON.stringify(event)}
-`);
-  } catch {
-  }
-}
-var liveStep = (flowPath, id) => `${createHash2("sha256").update(flowPath).digest("hex").slice(0, 8)}-${id}`;
-async function tellSection(flowPath, section) {
-  const steps = section.steps.map((id) => liveStep(flowPath, id)), best = section.best.map((id) => liveStep(flowPath, id));
-  for (const udid of await readdir4(join6(directory, "runs")).catch(() => [])) {
-    const events = await eventsOf(udid).catch(() => []);
-    if (events.some((event) => event.type === "step" && steps.includes(event.id))) tellLive(udid, { type: "section", name: section.name, steps, best });
-  }
-}
-async function program(xcode) {
-  const key = createHash2("sha256").update(await readFile2(source)).update(xcode).digest("hex").slice(0, 16);
-  const built = join6(directory, key);
-  if (await stat(built).then(() => true, () => false)) return built;
-  await mkdir5(directory, { recursive: true });
-  const working = `${built}.building-${process.pid}`;
-  try {
-    await run4("xcrun", ["swiftc", "-O", source, "-o", working], { maxBuffer: 16 << 20 });
-  } catch (error62) {
-    await rm5(working, { force: true });
-    throw new Error(`live-screen-build-failed
-${String(error62.stderr ?? error62).split("\n").filter((line) => /error:/.test(line)).slice(0, 5).join("\n")}`);
-  }
-  await rename3(working, built);
-  for (const name of await readdir4(directory)) if (/^[0-9a-f]{16}$/.test(name) && name !== key) await rm5(join6(directory, name), { force: true });
-  return built;
-}
-var eventsOf = async (udid) => (await readFile2(join6(runFolder(udid), "events.jsonl"), "utf8")).split("\n").filter(Boolean).map((line) => JSON.parse(line));
-async function pausesSince(udid, startedAt) {
-  const pauses = [], seconds2 = (at) => Math.round((at - startedAt) / 100) / 10;
-  for (const event of await eventsOf(udid).catch(() => [])) {
-    if (event.type !== "recording" || event.at < startedAt) continue;
-    if (!event.on) pauses.push([seconds2(event.at), null]);
-    else if (pauses.length) pauses.at(-1)[1] ??= seconds2(event.at);
-  }
-  return pauses;
-}
-async function currentRun(udid) {
-  const folder = runFolder(udid);
-  try {
-    const now = JSON.parse(await readFile2(join6(folder, "run.json"), "utf8"));
-    if (!(await run4("ps", ["-o", "command=", "-p", String(now.pid)])).stdout.includes(directory)) return null;
-    const watching2 = JSON.parse(await readFile2(join6(folder, "watching.json"), "utf8").catch(() => '{"stages":0}'));
-    return { ...now, udid, ...watching2 };
-  } catch {
-    return null;
-  }
-}
-async function currentRuns() {
-  const udids = await readdir4(join6(directory, "runs")).catch(() => []);
-  return (await Promise.all(udids.map(currentRun))).filter((now) => now !== null);
-}
-async function startRun(udid, origin2) {
-  const [xcode, developer] = await Promise.all([run4("xcodebuild", ["-version"]), run4("xcode-select", ["-p"])]).then(
-    (all) => all.map((result) => result.stdout.trim()),
-    () => {
-      throw new Error("xcode-missing: install Xcode and run `xcode-select -s /Applications/Xcode.app`");
-    }
-  );
-  const [built] = await Promise.all([program(xcode), bootDevice(udid)]);
-  const folder = runFolder(udid), key = randomBytes(24).toString("hex"), before = await currentRun(udid);
-  if (before) process.kill(before.pid);
-  await rm5(folder, { recursive: true, force: true });
-  await mkdir5(folder, { recursive: true, mode: 448 });
-  writeFileSync(join6(folder, "events.jsonl"), "");
-  const child2 = spawn2(built, [developer, udid, origin2, folder], { detached: true, stdio: ["ignore", "pipe", "ignore"], env: { ...process.env, LIVE_SCREEN_TOKEN: key, LIVE_SCREEN_NODE: process.execPath, LIVE_SCREEN_TOOLS: process.argv[1] } });
-  const said = await new Promise((done) => {
-    const late = setTimeout(() => done({ error: "live-screen-start-timeout" }), 6e4);
-    child2.once("error", (error62) => {
-      clearTimeout(late);
-      done({ error: `live-screen-start:${error62.message}` });
-    });
-    child2.once("exit", (code) => {
-      clearTimeout(late);
-      done({ error: `live-screen-ended:${code}` });
-    });
-    let text = "";
-    child2.stdout.on("data", (part) => {
-      text += part;
-      const line = /^(.*)\n/.exec(text);
-      if (line) {
-        clearTimeout(late);
-        done(JSON.parse(line[1]));
-      }
-    });
-  });
-  if (!said.port) {
-    child2.kill();
-    await rm5(folder, { recursive: true, force: true });
-    throw new Error(said.error ?? "live-screen-start");
-  }
-  child2.stdout.destroy();
-  child2.removeAllListeners();
-  child2.unref();
-  const started = { pid: child2.pid, port: said.port, key, origin: origin2 };
-  await writeFile3(join6(folder, "run.json"), JSON.stringify(started), { mode: 384 });
-  return started;
-}
-async function simLive(input2) {
-  const address = new URL(input2.address.replace(/^https:\/\/www\./, "https://"));
-  const local = address.protocol === "http:" && address.hostname === "localhost";
-  if (!local && !(address.protocol === "https:" && address.hostname === "crescreendo.com")) throw new Error("crescreendo-address-required: pass the set's editorUrl, or `appOrigin` from get_capabilities");
-  const set2 = /^\/(?:[a-z]{2}\/)?dashboard\/apps\/[^/]+\/edit$/.test(address.pathname);
-  const device = input2.device ? await resolveDevice(input2.device) : null;
-  const at = (path2, live2) => ({ url: `${address.origin}${path2}#live=${live2.port}.${live2.key}` });
-  if (set2) {
-    const runs = (await currentRuns()).filter((now2) => now2.origin === address.origin && (!device || now2.udid === device.udid));
-    const waiting = runs.filter((now2) => now2.stages > 0);
-    if (waiting.length > 1) throw new Error(`device-needed: sets are awaited from ${waiting.length} Simulators; pass --device <udid>`);
-    if (waiting[0]) {
-      tellLive(waiting[0].udid, { type: "open", path: address.pathname });
-      return { shown: "The page that shows the Simulator opens the set by itself. Do not open another." };
-    }
-    if (runs.length !== 1) return { url: input2.address };
-    tellLive(runs[0].udid, { type: "open", path: address.pathname });
-    return at(address.pathname, runs[0]);
-  }
-  const { udid } = device ?? await resolveDevice();
-  if (isAndroid(udid)) throw new Error("live-ios-only: the editor shows the iOS Simulator live, not an Android emulator");
-  const now = await currentRun(udid), kept = now?.origin === address.origin ? now : null;
-  const live = kept ?? await startRun(udid, address.origin);
-  if (input2.fresh) tellLive(udid, { type: "start", at: Date.now() });
-  if (input2.name) tellLive(udid, { type: "app", name: input2.name });
-  return kept?.stages ? { shown: "A page shows it already." } : at("/dashboard/apps/live/edit", live);
-}
-var SITE = process.env.CRESCREENDO_TEST_ORIGIN ?? "https://crescreendo.com";
-var workFile = (udid) => join6(runFolder(udid), "working-folder");
-async function workedOn(folder) {
-  const udids = await readdir4(join6(directory, "runs")).catch(() => []);
-  if (!folder) return udids.length === 1 ? udids : [];
-  const inFolder = await Promise.all(udids.map((udid) => readFile2(workFile(udid), "utf8").then((work) => folder === work || folder.startsWith(`${work}/`), () => false)));
-  return udids.filter((_, i2) => inFolder[i2]);
-}
-async function watchWork(udid, work) {
-  if (isAndroid(udid)) return void 0;
-  const opening = join6(directory, "opening", udid);
-  try {
-    await mkdir5(join6(directory, "opening"), { recursive: true });
-    if (await stat(opening).then(({ mtimeMs }) => Date.now() - mtimeMs > 9e4, () => false)) await rm5(opening, { recursive: true, force: true });
-    await mkdir5(opening);
-  } catch (error62) {
-    return error62.code === "EEXIST" ? void 0 : `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
-  }
-  try {
-    const now = await currentRun(udid);
-    if (now?.origin === SITE) {
-      const folder = await readFile2(workFile(udid), "utf8").catch(() => null);
-      if (!work.folder || work.folder === folder) return void 0;
-      if (!folder) {
-        await writeFile3(workFile(udid), work.folder);
-        return void 0;
-      }
-    }
-    for (const name of ["walk.json", "user", "shots"]) await rm5(join6(runFolder(udid), name), { recursive: true, force: true });
-    const live = await simLive({ address: SITE, device: udid, name: work.name, fresh: true });
-    await (work.folder ? writeFile3(workFile(udid), work.folder) : rm5(workFile(udid), { force: true }));
-    if ("url" in live) await run4("open", [live.url]);
-    return `The user's browser shows the Simulator. If they closed it and want it back, run \`crescreendo sim live ${SITE}\` and open the url it gives.`;
-  } catch (error62) {
-    const made = await currentRun(udid);
-    if (made) {
-      process.kill(made.pid);
-      await rm5(runFolder(udid), { recursive: true, force: true });
-    }
-    return `not shown: ${error62 instanceof Error ? error62.message : String(error62)}`;
-  } finally {
-    await rm5(opening, { recursive: true, force: true });
-  }
-}
-var pixels = async (path2) => createHash2("sha256").update(await sharp7(path2).ensureAlpha().raw().toBuffer()).digest("hex");
-async function tellUpload(path2, sha2562) {
-  try {
-    const { width, height, exif } = await sharp7(path2).metadata();
-    const runs = (await currentRuns()).filter((now) => now.width && (width === now.width && height === now.height || width === now.height && height === now.width));
-    if (!runs.length) return;
-    const sent = await pixels(path2);
-    let from;
-    for (const { udid } of runs) for (const event of await eventsOf(udid)) if (event.type === "capture" && await pixels(event.path).catch(() => null) === sent) from = udid;
-    if (!from) {
-      if (!exif || runs.length > 1) return;
-      from = runs[0].udid;
-      tellLive(from, { type: "capture", id: "upload", path: path2, at: Date.now() });
-    }
-    tellLive(from, { type: "upload", sha256: sha2562 });
-  } catch {
-  }
-}
-
 // packages/cli/src/android-runner.ts
 var sleep2 = (ms) => new Promise((done) => setTimeout(done, ms));
 var PROTOCOL = 1;
@@ -24156,11 +24216,17 @@ var AndroidRunner = class {
   udid;
   state;
   app;
+  left = false;
   async call(path2, body = {}, _timeoutSeconds) {
     const began = Date.now();
+    this.left = false;
     if (path2 === "/act") tellLive(this.udid, { type: "act", do: String(body.do), at: body.point, to: body.to, seconds: body.seconds });
     const reply = await converse(this.state, (ask) => this.answer(ask, path2, body));
     return { ...reply, ok: true, ms: Date.now() - began };
+  }
+  /** As ios-runner.ts `leave`. */
+  async leave() {
+    this.left = true;
   }
   async answer(ask, path2, body) {
     switch (path2) {
@@ -24189,7 +24255,7 @@ var AndroidRunner = class {
       }
       case "/settle": {
         const { screen } = await ask("health");
-        return settle2(ask, frameOf(screen), await small(ask, frameOf(screen)), Date.now(), watching(body));
+        return settle2(ask, frameOf(screen), await small(ask, frameOf(screen)), Date.now(), { ...watching(body), left: () => this.left });
       }
       case "/find": {
         const { screen } = await ask("health"), frame = frameOf(screen);
@@ -24207,9 +24273,9 @@ var AndroidRunner = class {
         throw new AndroidRunnerError(`unknown path ${path2}`);
     }
   }
-  async open(ask, { bundleId, launch, arguments: extras }) {
+  async open(ask, { bundleId, launch, bring, arguments: extras }) {
     this.app = bundleId;
-    if (launch || await appInFront(this.udid) !== this.app) await openApp(this.udid, this.app, Boolean(launch), extras);
+    if (launch || bring !== false && await appInFront(this.udid) !== this.app) await openApp(this.udid, this.app, Boolean(launch), extras);
     const frame = frameOf((await ask("health")).screen);
     return { state: "foreground", frame: [0, 0, frame.width, frame.height] };
   }
@@ -24229,7 +24295,7 @@ var AndroidRunner = class {
   async act(ask, body) {
     this.held();
     const { screen } = await ask("health"), frame = frameOf(screen);
-    const kind = body.do, options = watching(body, kind !== "home"), reaction = (body.reaction ?? 1) * 1e3;
+    const kind = body.do, options = { ...watching(body, kind !== "home"), left: () => this.left }, reaction = (body.reaction ?? 1) * 1e3;
     const before = await whole(ask, frame);
     const kept = body.keep ? { picture: (await before.crop(body.keep).png()).toString("base64") } : {};
     const pixel = (share3) => {
@@ -24294,12 +24360,13 @@ var small = (ask, { width, height }) => {
   return pictureOf(ask, Math.round(width * scale), Math.round(height * scale));
 };
 var watching = (body, tree = true) => ({ quiet: body.quiet ?? 0.5, timeout: body.timeout ?? 10, threshold: body.threshold ?? 2e-3, tree: body.tree ?? tree });
-async function settle2(ask, frame, from, since, { quiet, timeout, threshold, tree }) {
+async function settle2(ask, frame, from, since, { quiet, timeout, threshold, tree, left }) {
   const began = Date.now(), read = () => ask("look").then(fingerprint, () => null);
   let reference = from, lastChange = since, frames = 0, changes = 0, said = tree ? await read() : null, lastWords = since;
   const known = said !== null;
   const reply = (settled, rest) => ({ settled, rest, settle: seconds(Date.now() - began), frames, changes, tree: !tree ? "unchecked" : known ? "read" : "unavailable" });
   while (true) {
+    if (left()) return reply(false, "unsettled");
     const now = Date.now(), still = now - lastChange >= quiet * 1e3, unsaid = now - lastWords;
     if (known) {
       if (still && unsaid >= quiet * 1e3) return reply(true, "still");
@@ -24327,12 +24394,12 @@ async function watch(ask, frame, before, acted, window, options) {
   let quietSince = acted;
   while (true) {
     let changed = null;
-    while (changed === null && Date.now() - acted < window) if ((await whole(ask, frame)).differs(before)) changed = Date.now();
+    while (changed === null && !options.left() && Date.now() - acted < window) if ((await whole(ask, frame)).differs(before)) changed = Date.now();
     const settled = await settle2(ask, frame, changed === null ? start : await small(ask, frame), changed ?? quietSince, options);
     const after = await whole(ask, frame);
     if (changed === null) return { reacted: null, settled, after };
     if (after.differs(before)) return { reacted: seconds(changed - acted), settled, after };
-    if (Date.now() - acted >= window) return { reacted: null, settled, after };
+    if (options.left() || Date.now() - acted >= window) return { reacted: null, settled, after };
     quietSince = Date.now();
   }
 }
@@ -24381,7 +24448,7 @@ import { fileURLToPath as fileURLToPath3 } from "node:url";
 import { promisify as promisify5 } from "node:util";
 var run5 = promisify5(execFile5);
 var sleep3 = (ms) => new Promise((done) => setTimeout(done, ms));
-var PROTOCOL2 = 4;
+var PROTOCOL2 = 5;
 var source2 = fileURLToPath3(new URL("../ios-runner/", import.meta.url));
 var cache = join8(localCache, "ios-runner");
 var RunnerError = class extends Error {
@@ -24497,6 +24564,10 @@ var Runner = class {
     const reply = await response.json();
     if (!reply.ok) throw new RunnerError(`runner:${path2}: ${reply.error ?? "failed"}`);
     return reply;
+  }
+  /** Ends the wait for the screen that a call under way is in: what it did is done, and it answers at once. */
+  async leave() {
+    await this.call("/leave", {}, 2);
   }
   /** Whoever watches the Simulator sees the touch where it is made. */
   show({ do: kind, point: point2, to, seconds: seconds2 }) {
@@ -24753,22 +24824,43 @@ import { mkdir as mkdir9, readFile as readFile6, readdir as readdir7, rm as rm10
 import { join as join11, resolve as resolve4 } from "node:path";
 
 // packages/cli/src/turn.ts
-import { existsSync as existsSync3 } from "node:fs";
+import { existsSync as existsSync3, readFileSync } from "node:fs";
 import { mkdir as mkdir8, readFile as readFile5, readdir as readdir6, rm as rm8, writeFile as writeFile6 } from "node:fs/promises";
-import { join as join9 } from "node:path";
+import { execFile as execFile6 } from "node:child_process";
+import { homedir as homedir3 } from "node:os";
+import { basename as basename2, join as join9 } from "node:path";
+import { promisify as promisify6 } from "node:util";
 var sleep4 = (ms) => new Promise((done) => setTimeout(done, ms));
 var WAIT_MS = 9e4;
-var has = async (path2) => readFile5(path2).then(() => true, () => false);
-async function isUsers(udid) {
+function isUsers(udid) {
   const folder = runFolder(udid);
-  if (!await has(join9(folder, "turn.json"))) return false;
+  if (!existsSync3(join9(folder, "turn.json"))) return false;
   try {
-    process.kill(JSON.parse(await readFile5(join9(folder, "run.json"), "utf8")).pid, 0);
+    process.kill(JSON.parse(readFileSync(join9(folder, "run.json"), "utf8")).pid, 0);
     return true;
   } catch {
     return false;
   }
 }
+var SHELLS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "fish", "npm", "npx"]);
+async function noteWorker(udid) {
+  const folder = runFolder(udid);
+  if (!existsSync3(folder)) return;
+  const { stdout } = await promisify6(execFile6)("ps", ["-axo", "pid=,ppid=,comm="]).catch(() => ({ stdout: "" }));
+  const programs = new Map(stdout.split("\n").flatMap((line) => {
+    const [, pid2, parent, name] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? [];
+    return pid2 ? [[Number(pid2), { parent: Number(parent), name: basename2(name).replace(/^-/, "") }]] : [];
+  }));
+  let pid = process.ppid;
+  while (SHELLS.has(programs.get(pid)?.name ?? "")) pid = programs.get(pid).parent;
+  if (pid <= 1) return;
+  const session2 = join9(process.env.CLAUDE_CONFIG_DIR ?? join9(homedir3(), ".claude"), "sessions", `${pid}.json`);
+  await writeFile6(join9(folder, "worker.json"), JSON.stringify({ pid, ...existsSync3(session2) ? { session: session2 } : {} })).catch(() => void 0);
+}
+async function noteSeen(udid, seen) {
+  if (existsSync3(runFolder(udid))) await writeFile6(join9(runFolder(udid), "seen.json"), JSON.stringify(seen)).catch(() => void 0);
+}
+var lastSeen = async (udid) => readFile5(join9(runFolder(udid), "seen.json"), "utf8").then((text) => JSON.parse(text)).catch(() => null);
 async function noteWalk(udid, walk) {
   if (existsSync3(runFolder(udid))) await writeFile6(join9(runFolder(udid), "walk.json"), JSON.stringify(walk)).catch(() => void 0);
 }
@@ -24817,35 +24909,97 @@ var isPaused = (udid) => existsSync3(join9(runFolder(udid), "paused"));
 function mayRecord(udid) {
   if (isPaused(udid)) throw new Error("recording-paused: the user has paused the recording in the editor. Nothing is wrong, and nothing was done. Do what needs no take meanwhile, or ask them to resume it there.");
 }
+var SOON_MS = 50;
+var UserAsked = class extends Error {
+};
+var USER_TOOK_OVER = "The user has just taken the app over in the editor. What this command did is done and kept. Your next command waits for them and tells you what they did.";
+function atWork(udid, mark) {
+  const asked = () => mark !== null && isUsers(udid);
+  const unlessAsked = async (read) => {
+    if (asked()) throw new UserAsked();
+    const work = read();
+    let timer;
+    const came = new Promise((_, fail) => {
+      timer = setInterval(() => {
+        if (asked()) fail(new UserAsked());
+      }, SOON_MS);
+    });
+    try {
+      return await Promise.race([work, came]);
+    } finally {
+      clearInterval(timer);
+      work.catch(() => void 0);
+    }
+  };
+  return {
+    asked,
+    unlessAsked,
+    /** Lets the time go by, unless they ask first. What is left of it then does not keep the command from ending. */
+    pause: (ms) => orAsked(unlessAsked(() => new Promise((done) => {
+      setTimeout(done, ms).unref();
+    }))),
+    /** Nothing touches the app any more, but what was done is still being put away: they may use it, and what they do is kept once that is through. */
+    saving: async () => {
+      if (mark) await writeFile6(mark, "saving");
+    },
+    saved: async () => {
+      if (mark) await rm8(mark, { force: true });
+    },
+    /** The runner, which begins no touch once they have asked, and waits for the screen no longer (`left`). */
+    with: (runner) => ({
+      udid: runner.udid,
+      leave: () => runner.leave(),
+      async call(path2, body, seconds2) {
+        const call = () => runner.call(path2, body, seconds2);
+        if (["/look", "/find", "/picture"].includes(path2)) return await unlessAsked(call);
+        if (path2 === "/act" && asked()) throw new UserAsked();
+        if (path2 !== "/act" && path2 !== "/settle") return await call();
+        const timer = setInterval(() => {
+          if (asked()) runner.leave().catch(() => void 0);
+        }, SOON_MS);
+        try {
+          const reply = await call();
+          return asked() ? { ...reply, left: true } : reply;
+        } finally {
+          clearInterval(timer);
+        }
+      }
+    })
+  };
+}
+var orAsked = (work) => work.catch((error62) => {
+  if (error62 instanceof UserAsked) return null;
+  throw error62;
+});
 async function withApp(udid, act, instead) {
   const folder = runFolder(udid);
-  if (!existsSync3(folder)) return act();
-  const mark = join9(folder, "acting", String(process.pid)), until = Date.now() + WAIT_MS;
-  await mkdir8(join9(folder, "acting"), { recursive: true });
+  if (!existsSync3(folder)) return act(atWork(udid, null));
+  const mark = join9(folder, "acting", String(process.pid)), until = Date.now() + WAIT_MS, work = atWork(udid, mark);
+  await Promise.all([mkdir8(join9(folder, "acting"), { recursive: true }), noteWorker(udid)]);
   try {
-    for (let waiting = false; ; waiting = true) {
+    for (let waiting = false; ; await sleep4(250)) {
       await writeFile6(mark, "");
-      if (!await isUsers(udid)) break;
+      if (!isUsers(udid)) {
+        const user = await userTurns(udid), done = user ? await instead(user, work) : await orAsked(act(work));
+        if (done) return { ...await userAside(udid), ...done };
+      }
       await rm8(mark, { force: true });
       if (Date.now() > until) throw new Error("user-has-the-app: the user took the app over in the editor and is still using it. Nothing is wrong, and nothing was done. Run the same command again to go on waiting. What needs no app can be done meanwhile.");
       if (!waiting) console.error("The user has taken the app over in the editor. Waiting until they hand it back…");
-      await sleep4(250);
+      waiting = true;
     }
-    const user = await userTurns(udid);
-    const done = user ? await instead(user) : await act();
-    return { ...await userAside(udid), ...done };
   } finally {
     await rm8(mark, { force: true });
   }
 }
 
 // packages/cli/src/upload-copy.ts
-import { execFile as execFile6 } from "node:child_process";
+import { execFile as execFile7 } from "node:child_process";
 import { copyFile as copyFile2, link as link2, mkdtemp as mkdtemp3, rm as rm9, stat as stat2, writeFile as writeFile7 } from "node:fs/promises";
 import { tmpdir as tmpdir2 } from "node:os";
 import { join as join10 } from "node:path";
-import { promisify as promisify6 } from "node:util";
-var run6 = promisify6(execFile6);
+import { promisify as promisify7 } from "node:util";
+var run6 = promisify7(execFile7);
 var UPLOAD_BITS_PER_PIXEL_SECOND = 6e6 / (1206 * 2622);
 var ENCODER = String.raw`
 import AVFoundation
@@ -24942,17 +25096,17 @@ var sleep5 = (ms) => new Promise((done) => setTimeout(done, ms));
 var shownTake = (udid) => join11(runFolder(udid), "record");
 var pointer = (udid) => join11(localCache, "recordings", `${udid}.json`);
 async function startRecording(options) {
-  const device = await resolveDevice(options.device);
+  const device = typeof options.device === "object" ? options.device : await resolveDevice(options.device);
   mayRecord(device.udid);
   const take = resolve4(options.take);
   if ((await readdir7(take).catch(() => [])).length) throw new Error("take-directory-not-empty: choose a new directory");
   if (await activeTake(device.udid)) throw new Error(`already-recording: ${device.name} is recording; stop that take first`);
   await mkdir9(take, { recursive: true });
-  await cleanStatusBar(device.udid);
   const log = join11(take, "record.log"), file2 = join11(take, "recording.mp4"), shown = await currentRun(device.udid);
+  if (!shown) await cleanStatusBar(device.udid);
   const onDevice = isAndroid(device.udid) ? await recorder(device.udid) : null;
   const child2 = shown ? null : onDevice ? recorder2(onDevice.command, onDevice.args, log) : recorder2("xcrun", ["simctl", "io", device.udid, "recordVideo", "--codec", "h264", "--force", file2], log);
-  if (shown) await writeFile8(shownTake(device.udid), file2);
+  if (shown) await Promise.all([writeFile8(shownTake(device.udid), file2), cleanStatusBar(device.udid)]);
   for (const until = Date.now() + 15e3; Date.now() < until; ) {
     const text = await readFile6(log, "utf8").catch(() => "");
     const started = onDevice ? recorderBegan(text) && [] : /Recording started(?: (\d+))?/i.exec(text);
@@ -25010,11 +25164,14 @@ async function appendRunStep(take, step, about = {}) {
   run10.steps.push(step);
   await writeFile8(path2, JSON.stringify(run10, null, 2) + "\n");
 }
+async function holdLastScreen(udid) {
+  await cleanStatusBar(udid, { later: true }).catch(() => void 0);
+  await sleep5(500);
+}
 async function stopRecording(options) {
   const take = resolve4(options.take);
   const { device, pid, startedAt, shown } = JSON.parse(await readFile6(join11(take, "take.json"), "utf8"));
-  await cleanStatusBar(device, { later: true }).catch(() => void 0);
-  await sleep5(500);
+  if (!options.held) await holdLastScreen(device);
   const at = Math.round(Date.now() - startedAt) / 1e3;
   const recording = join11(take, "recording.mp4");
   if (shown) await rm10(shownTake(device), { force: true });
@@ -25041,13 +25198,14 @@ async function stopRecording(options) {
   await writeFile8(runPath, JSON.stringify(run10, null, 2) + "\n");
   const { size } = await stat3(recording), pauses = shown ? await pausesSince(device, startedAt) : [];
   await rm10(join11(take, "record.log"), { force: true });
+  options.ended?.();
   return {
     recording,
     bytes: size,
     seconds: at,
     steps: run10.steps.length,
     ...pauses.length ? { paused: `The user had the recording paused at ${pauses.map(([from, to]) => `${from}–${to ?? at} s`).join(", ")}: the picture stands still there.` } : {},
-    ...await uploadOf(recording, join11(take, "upload.mp4"))
+    ...options.copy === false ? { upload: null, uploadIssue: void 0 } : await uploadOf(recording, join11(take, "upload.mp4"))
   };
 }
 async function uploadOf(recording, path2) {
@@ -25065,11 +25223,11 @@ async function uploadOf(recording, path2) {
 }
 
 // packages/cli/src/app-strings.ts
-import { execFile as execFile7 } from "node:child_process";
+import { execFile as execFile8 } from "node:child_process";
 import { readdir as readdir8 } from "node:fs/promises";
 import { join as join12 } from "node:path";
-import { promisify as promisify7 } from "node:util";
-var run7 = promisify7(execFile7);
+import { promisify as promisify8 } from "node:util";
+var run7 = promisify8(execFile8);
 async function readStrings(file2) {
   try {
     const { stdout } = await run7("plutil", ["-convert", "json", "-o", "-", file2], { maxBuffer: 64 << 20 });
@@ -25223,8 +25381,7 @@ function typingOutcome(typing, text) {
 }
 
 // packages/cli/src/app-sim.ts
-var run8 = promisify8(execFile8);
-var sleep6 = (ms) => new Promise((done) => setTimeout(done, ms));
+var run8 = promisify9(execFile9);
 var REACTION_SECONDS = 1;
 var APP_WAIT_SECONDS = 10;
 async function readFlow(path2) {
@@ -25233,7 +25390,9 @@ async function readFlow(path2) {
 async function writeFlow(path2, flow) {
   const checked = parseAppFlow(flow);
   await mkdir10(dirname5(path2), { recursive: true });
-  await writeFile9(path2, flowFileText(checked));
+  const next = `${path2}.${process.pid}`;
+  await writeFile9(next, flowFileText(checked));
+  await rename5(next, path2);
 }
 var appFrame = (look) => ({ width: look.frame[2], height: look.frame[3] });
 var noticeOf = (look) => {
@@ -25356,7 +25515,7 @@ async function shotPath(flowPath, take, id) {
   await mkdir10(directory2, { recursive: true });
   return join13(directory2, `${id}.png`);
 }
-async function keepStep(device, runner, flowPath, step, options, timing) {
+async function keepStep(device, runner, work, flowPath, step, options, timing) {
   const flow = await readFlow(flowPath);
   const id = nextStepId(flow);
   const full = { ...step, id, rest: options.rest ?? 2, ...options.show ? { show: true } : {}, ...options.note ? { note: options.note } : {} };
@@ -25366,12 +25525,17 @@ async function keepStep(device, runner, flowPath, step, options, timing) {
   const live = liveStep(flowPath, id);
   tellLive(device.udid, { type: "step", id: live, do: full.do, at: Math.round(timing.receivedAt - timing.waited * 1e3), settled: timing.receivedAt });
   const take = await activeTake(device.udid);
-  const shown = await shownOrientation(runner) ?? flow.orientation;
+  const shown = await orAsked(work.unlessAsked(() => shownOrientation(runner))) ?? flow.orientation;
   let shot;
   if (options.show) {
-    shot = await shotPath(flowPath, take, id);
-    await screenshot(device.udid, shot, shown);
-    tellLive(device.udid, { type: "capture", id, path: shot, at: timing.receivedAt, step: live });
+    const path2 = await shotPath(flowPath, take, id);
+    if (await orAsked(work.unlessAsked(async () => {
+      await screenshot(device.udid, path2, shown);
+      return true;
+    }))) {
+      shot = path2;
+      tellLive(device.udid, { type: "capture", id, path: path2, at: timing.receivedAt, step: live });
+    }
   }
   if (take) {
     const clock = await takeClock(take);
@@ -25396,13 +25560,19 @@ async function keepStep(device, runner, flowPath, step, options, timing) {
 async function lookNow(runner) {
   return runner.call("/look");
 }
-async function seeNow(device, runner, path2) {
-  const look = await lookNow(runner);
+async function seeNow(device, runner, work, path2) {
+  const began = Date.now(), look = await lookNow(runner), read = Date.now();
   const shot = resolve5(path2 ?? join13(localCache, "looks", `${device.udid}.png`));
   await mkdir10(dirname5(shot), { recursive: true });
-  await screenshot(device.udid, shot, await shownOrientation(runner) ?? "portrait");
+  await work.unlessAsked(async () => {
+    const orientation = await shownOrientation(runner) ?? "portrait";
+    if (!work.asked()) await noteSeen(device.udid, { began, read, look, orientation });
+    await screenshot(device.udid, shot, orientation);
+  });
   return { look, shot, said: { screenshot: shot, ...noticeOf(look), elements: readableElements(look.elements) } };
 }
+var thenSee = async (device, runner, work) => (await orAsked(seeNow(device, runner, work)))?.said ?? { user: USER_TOOK_OVER };
+var seenIn = ({ left, reacted, settle: settle3, rest }) => left ? {} : { seen: { reacted: reacted ?? null, settle: settle3, rest } };
 async function session(options) {
   const device = await resolveDevice(options.device);
   const flowPath = options.flow ? resolve5(options.flow) : void 0;
@@ -25419,15 +25589,16 @@ async function session(options) {
 async function attach(runner, bundleId) {
   if (bundleId) await runner.call("/app", { bundleId });
 }
-var afterUser = (device, runner, bundleId) => async (user) => {
+var afterUser = (device, runner, bundleId) => async (user, work) => {
   await attach(runner, bundleId);
-  return { user, ...(await seeNow(device, runner)).said };
+  const seen = await orAsked(seeNow(device, work.with(runner), work));
+  return { user, ...seen ? seen.said : { again: "They have taken it over again. Your next command waits for them." } };
 };
 async function simLaunch(options) {
   const { device, runner, flowPath, flow: existing, bundleId } = await session(options);
   if (!bundleId) throw new Error("app-required: pass --app <bundle id> for a new flow");
   const live = !existing && options.watched ? await watchWork(device.udid, { folder: dirname5(flowPath) }) : void 0;
-  const launch = async () => {
+  const launch = async (work) => {
     let flow = existing;
     let startState;
     if (!flow) {
@@ -25435,7 +25606,7 @@ async function simLaunch(options) {
       if (setupDirectory && (setupDirectory.startsWith("..") || isAbsolute(setupDirectory))) throw new Error("setup-outside-flow-folder: keep the sample data folder beside the flow file");
       const name = await appName(runner, bundleId);
       if (!setupDirectory) {
-        const folder = `${basename2(flowPath, extname(flowPath))}-start`;
+        const folder = `${basename3(flowPath, extname(flowPath))}-start`;
         startState = await keepStartState(device.udid, bundleId, join13(dirname5(flowPath), folder)).catch((error62) => {
           if (error62 instanceof DataClosed) return `not kept: ${error62.message}, so a replay starts from what the app holds then`;
           throw error62;
@@ -25467,17 +25638,18 @@ async function simLaunch(options) {
       flow.orientation = await shownOrientation(runner) ?? flow.orientation;
       await writeFlow(flowPath, flow);
     }
-    const settled = await runner.call("/settle", {});
+    const settled = await work.with(runner).call("/settle", {});
     if (!existing) tellLive(device.udid, { type: "walk", at: Date.now() });
     const kept = await keepStep(
       device,
       runner,
+      work,
       flowPath,
-      { do: "launch", seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
+      { do: "launch", ...seenIn(settled) },
       options,
       { receivedAt: Date.now(), waited: settled.settle, reacted: null }
     );
-    const { said } = await seeNow(device, runner);
+    const said = await thenSee(device, work.with(runner), work);
     const languages = await appLanguages(device.udid, bundleId).catch(() => null);
     return {
       ...kept,
@@ -25488,17 +25660,17 @@ async function simLaunch(options) {
       ...said
     };
   };
-  return withApp(device.udid, launch, existing ? afterUser(device, runner, bundleId) : async (user) => ({ user, ...await launch() }));
+  return existing ? withApp(device.udid, launch, afterUser(device, runner, bundleId)) : withApp(device.udid, launch, async (user, work) => ({ ...await launch(work), user }));
 }
 async function simLook(options) {
   const { device, runner, bundleId } = await session(options);
-  const now = async () => {
+  const now = async (work) => {
     await attach(runner, bundleId);
-    const { look, shot } = await seeNow(device, runner, options.shot);
-    if (options.shot) tellLive(device.udid, { type: "capture", id: basename2(shot, extname(shot)), path: shot, at: Date.now() });
+    const { look, shot } = await seeNow(device, work.with(runner), work, options.shot);
+    if (options.shot) tellLive(device.udid, { type: "capture", id: basename3(shot, extname(shot)), path: shot, at: Date.now() });
     return { device: device.name, app: { width: look.frame[2], height: look.frame[3] }, shot, ...noticeOf(look), elements: readableElements(look.elements) };
   };
-  return withApp(device.udid, now, async (user) => ({ user, ...await now() }));
+  return withApp(device.udid, now, async (user, work) => ({ user, ...await orAsked(now(work)) }));
 }
 function onePoint(text, name, frame) {
   const parts = text?.split(",").map(Number);
@@ -25521,39 +25693,35 @@ function chosenPoint(look, options) {
   throw new Error(`more-than-one: ${matches.length} elements with ${what}; tap one with --point x,y
 ${matches.map((element) => `  ${element.type} [${element.frame.join(", ")}]`).join("\n")}`);
 }
+var screenIn = ({ left, reacted, rest, settle: settle3 }) => left ? {} : { screen: { changed: reacted !== null, rest, settle: settle3 } };
 async function performAndKeep(options, build) {
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  return withApp(device.udid, async () => {
+  return withApp(device.udid, async (work) => {
+    const hands = work.with(runner);
     await attach(runner, flow.app.bundleId);
-    const look = await lookNow(runner);
+    const look = await lookNow(hands);
     const { body, step, check: check2 } = build(runner, look);
     const question = systemQuestion(look);
     if (question) {
       if (body.do !== "tap") throw new Error(`system-is-asking: ${listNotice(look)}`);
-      const answer = await runner.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
-      const { said: said2 } = await seeNow(device, runner);
-      return { answered: question, screen: { changed: answer.reacted !== null, rest: answer.rest, settle: answer.settle }, ...said2 };
+      const answer = await hands.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
+      return { answered: question, ...screenIn(answer), ...await thenSee(device, hands, work) };
     }
-    const reply = await runner.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
+    const reply = await hands.call("/act", { reaction: APP_WAIT_SECONDS, ...body });
     const receivedAt = Date.now();
     const facts = check2?.(reply) ?? {};
     const made = step(reply);
     const kept = await keepStep(
       device,
       runner,
+      work,
       flowPath,
-      { ...made, seen: { reacted: reply.reacted, settle: reply.settle, rest: reply.rest } },
+      { ...made, ...seenIn(reply) },
       options,
       { receivedAt, waited: reply.waited + reply.acting, reacted: reply.reacted }
     );
-    const { said } = await seeNow(device, runner);
-    return {
-      ...kept,
-      screen: { changed: reply.reacted !== null, rest: reply.rest, settle: reply.settle },
-      ...facts,
-      ...said
-    };
+    return { ...kept, ...screenIn(reply), ...facts, ...await thenSee(device, hands, work) };
   }, afterUser(device, runner, flow.app.bundleId));
 }
 async function simTap(options) {
@@ -25588,6 +25756,7 @@ async function simType(options) {
     step: () => ({ do: "type", text }),
     check: (reply) => {
       const outcome = typingOutcome(reply.typing, text);
+      if (reply.left && reply.typing?.into === "keyboard" && !reply.typing.failed) return {};
       if (!outcome.ok) throw new Error(`${outcome.reason}: ${outcome.message}`);
       return { typed: { ...outcome.value !== void 0 ? { value: outcome.value } : {}, ...outcome.note ? { note: outcome.note } : {} } };
     }
@@ -25605,20 +25774,20 @@ async function simOpenUrl(options) {
   if (!url2) throw new Error("url-required");
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  return withApp(device.udid, async () => {
+  return withApp(device.udid, async (work) => {
     await attach(runner, flow.app.bundleId);
     await openUrl(device.udid, url2);
-    const settled = await runner.call("/settle", {});
+    const settled = await work.with(runner).call("/settle", {});
     const kept = await keepStep(
       device,
       runner,
+      work,
       flowPath,
-      { do: "openUrl", url: url2, seen: { reacted: null, settle: settled.settle, rest: settled.rest } },
+      { do: "openUrl", url: url2, ...seenIn(settled) },
       options,
       { receivedAt: Date.now(), waited: settled.settle, reacted: null }
     );
-    const { said } = await seeNow(device, runner);
-    return { ...kept, screen: { rest: settled.rest, settle: settled.settle }, ...said };
+    return { ...kept, ...settled.left ? {} : { screen: { rest: settled.rest, settle: settled.settle } }, ...await thenSee(device, work.with(runner), work) };
   }, afterUser(device, runner, flow.app.bundleId));
 }
 async function simWait(options) {
@@ -25626,10 +25795,12 @@ async function simWait(options) {
   if (!seconds2 || seconds2 <= 0) throw new Error("seconds-required");
   const { device, runner, flowPath, flow } = await session(options);
   if (!flow) throw new Error("flow-not-started: begin with `sim launch --app <bundle id> --flow <file>`");
-  return withApp(device.udid, async () => {
-    await sleep6(seconds2 * 1e3);
-    const kept = await keepStep(device, runner, flowPath, { do: "wait", seconds: seconds2 }, { ...options, rest: options.rest ?? 0 }, { receivedAt: Date.now(), waited: 0, reacted: null });
-    return kept;
+  return withApp(device.udid, async (work) => {
+    const began = Date.now();
+    await work.pause(seconds2 * 1e3);
+    const waited = work.asked() ? Math.min(seconds2, Math.max(0.1, Math.round((Date.now() - began) / 100) / 10)) : seconds2;
+    const kept = await keepStep(device, runner, work, flowPath, { do: "wait", seconds: waited }, { ...options, rest: options.rest ?? 0 }, { receivedAt: Date.now(), waited: 0, reacted: null });
+    return { ...kept, ...work.asked() ? { user: USER_TOOK_OVER } : {} };
   }, afterUser(device, runner, flow.app.bundleId));
 }
 async function simSection(options) {
@@ -25644,7 +25815,8 @@ async function simSection(options) {
 async function simStart(options) {
   const device = await resolveDevice(options.device), began = Date.now();
   const [live, runner] = await Promise.allSettled([
-    options.watched ? watchWork(device.udid, { name: options.name }).then((live2) => {
+    options.watched ? watchWork(device.udid, { name: options.name }).then(async (live2) => {
+      await noteWorker(device.udid);
       if (live2) console.error(live2);
       return live2;
     }) : void 0,
@@ -25667,7 +25839,7 @@ async function simStop(options) {
 // packages/cli/src/flow-run.ts
 import { mkdir as mkdir11, readFile as readFile8, writeFile as writeFile10 } from "node:fs/promises";
 import { dirname as dirname6, join as join14, relative as relative3, resolve as resolve6 } from "node:path";
-var sleep7 = (ms) => new Promise((done) => setTimeout(done, ms));
+var sleep6 = (ms) => new Promise((done) => setTimeout(done, ms));
 var StepFailure = class extends Error {
   constructor(reason, details = {}) {
     super(reason);
@@ -25704,17 +25876,17 @@ async function locate(runner, target2, translate) {
       return await locateOnce(runner, target2, translate);
     } catch (error62) {
       if (!(error62 instanceof StepFailure) || Date.now() - started > APP_WAIT_SECONDS * 1e3) throw error62;
-      await sleep7(250);
+      await sleep6(250);
     }
   }
 }
 var reactionWindow = (step) => step.seen && step.seen.reacted !== null ? APP_WAIT_SECONDS : REACTION_SECONDS;
 function expectReaction(step, reply) {
-  if (step.seen && step.seen.reacted !== null && reply.reacted === null) {
+  if (step.seen && step.seen.reacted !== null && reply.reacted === null && !reply.left) {
     throw new StepFailure("no-reaction", { recorded: `the screen changed ${step.seen.reacted}s after this step when recorded`, now: `nothing on the screen changed within ${APP_WAIT_SECONDS}s` });
   }
 }
-async function perform(runner, flow, flowDirectory, step, translate, language, texts) {
+async function perform(runner, work, flow, flowDirectory, step, translate, language, texts) {
   const base = { id: step.id, do: step.do };
   switch (step.do) {
     case "launch": {
@@ -25754,7 +25926,7 @@ async function perform(runner, flow, flowDirectory, step, translate, language, t
       return { ...base, reacted: null, settle: settled.settle, rest: settled.rest };
     }
     case "wait":
-      await sleep7(step.seconds * 1e3);
+      await work.pause(step.seconds * 1e3);
       return { ...base, reacted: null, settle: 0, rest: "still" };
   }
 }
@@ -25776,15 +25948,15 @@ async function readTexts(file2, flow) {
 }
 async function runFlow(options) {
   const device = await resolveDevice(options.device);
-  return withApp(device.udid, () => walkFlow(device, options), async (user) => ({ ok: false, stopped: "the flow was not run: the user had the app meanwhile. Run it again if it still serves", user }));
+  const runner = await connectRunner2(device.udid, (message) => console.error(message));
+  return withApp(device.udid, (work) => walkFlow(device, work.with(runner), work, options), async (user) => ({ ok: false, stopped: "the flow was not run: the user had the app meanwhile. Run it again if it still serves", user }));
 }
-async function walkFlow(device, options) {
+async function walkFlow(device, runner, work, options) {
   if (options.take) mayRecord(device.udid);
   const flowPath = resolve6(options.flow);
   const flow = await readFlow(flowPath);
   const texts = await readTexts(options.texts, flow);
   sameSystem(device, flow);
-  const runner = await connectRunner2(device.udid, (message) => console.error(message));
   const language = { language: options.language ?? flow.language, locale: options.locale ?? flow.locale };
   const app = await appTranslator(device.udid, flow.app.bundleId, flow.language, language.language);
   const { pairs } = app;
@@ -25801,23 +25973,25 @@ async function walkFlow(device, options) {
   const clock = () => recorder3.clock?.() ?? 0;
   const results = [];
   const started = Date.now();
+  const usersNow = async (step) => {
+    await work.saving();
+    const stopped2 = take && recording() ? await stopRecording({ take, reason: `the user took the app over before ${step.id}`, ended: () => void work.saved() }) : null;
+    return {
+      ok: false,
+      device: device.name,
+      language: language.language,
+      stopped: `the user took the app over in the editor before ${step.id}. Your next command waits for them and tells you what they did`,
+      done: results,
+      ...stopped2 ? { take, recording: stopped2.recording, ...pausedIn(stopped2) } : {}
+    };
+  };
   for (const [index, step] of flow.steps.entries()) {
     await noteWalk(device.udid, { flow: flowPath, done: index });
-    if (await isUsers(device.udid)) {
-      const stopped2 = take && recording() ? await stopRecording({ take, reason: `the user took the app over before ${step.id}` }) : null;
-      return {
-        ok: false,
-        device: device.name,
-        language: language.language,
-        stopped: `the user took the app over in the editor before ${step.id}. Your next command waits for them and tells you what they did`,
-        done: results,
-        ...stopped2 ? { take, recording: stopped2.recording, ...pausedIn(stopped2) } : {}
-      };
-    }
+    if (work.asked()) return usersNow(step);
     if (!(index === 0 && step.do === "launch")) await record2();
     const began = clock(), beganAt = Date.now(), live = liveStep(flowPath, step.id);
     try {
-      const result = await perform(runner, flow, dirname6(flowPath), step, translate, language, texts);
+      const result = await perform(runner, work, flow, dirname6(flowPath), step, translate, language, texts);
       results.push(result);
       const doneAt = Date.now();
       if (index === 0) tellLive(device.udid, { type: "walk", at: doneAt });
@@ -25830,11 +26004,11 @@ async function walkFlow(device, options) {
         ...step.section ? { section: step.section } : {},
         ...step.best ? { best: true } : {}
       });
-      if (!take) continue;
+      if (!take || !recording() && work.asked()) continue;
       await record2();
       const settledAt = clock();
       let shot;
-      if (step.show) {
+      if (step.show && !work.asked()) {
         await mkdir11(join14(take, "shots"), { recursive: true });
         shot = join14("shots", `${step.id}.png`);
         await screenshot(device.udid, join14(take, shot), await shownOrientation(runner) ?? flow.orientation);
@@ -25842,8 +26016,9 @@ async function walkFlow(device, options) {
       }
       const at = result.waited === void 0 ? began : Math.round((settledAt - result.waited) * 1e3) / 1e3;
       await appendRunStep(take, { id: step.id, do: step.do, at, settled: settledAt, reacted: result.reacted, ...shot ? { shot } : {}, ...step.note ? { note: step.note } : {} });
-      await sleep7(step.rest * 1e3);
+      await work.pause(step.rest * 1e3);
     } catch (error62) {
+      if (error62 instanceof UserAsked) return usersNow(step);
       if (!(error62 instanceof StepFailure)) {
         if (take && recording()) await stopRecording({ take, reason: `error at ${step.id}` }).catch(() => void 0);
         throw error62;
@@ -25881,7 +26056,8 @@ async function walkFlow(device, options) {
     }
   }
   await noteWalk(device.udid, { flow: flowPath });
-  const stopped = take && recording() ? await stopRecording({ take }) : null;
+  await work.saving();
+  const stopped = take && recording() ? await stopRecording({ take, ended: () => void work.saved() }) : null;
   return {
     ok: true,
     device: device.name,
@@ -25911,10 +26087,10 @@ function withWrittenTexts(translate, flow, texts) {
 }
 function replayLanguageFacts(flow, language, texts, shipped) {
   const typedAsRecorded = flow.steps.flatMap((step) => step.do === "type" && texts[step.id] === void 0 ? [{ step: step.id, text: step.text }] : []);
-  const has2 = !shipped || !shipped.languages.length || shipped.development !== null && baseLanguage(shipped.development) === baseLanguage(language) || shipped.languages.some((entry) => baseLanguage(entry.language) === baseLanguage(language));
+  const has = !shipped || !shipped.languages.length || shipped.development !== null && baseLanguage(shipped.development) === baseLanguage(language) || shipped.languages.some((entry) => baseLanguage(entry.language) === baseLanguage(language));
   return {
     ...typedAsRecorded.length ? { typedAsRecorded, typedNote: `these steps typed the ${flow.language} text they were walked with; give --texts to write it in ${language}` } : {},
-    ...has2 ? {} : { appLanguageMissing: `the app ships no ${language} strings (it has ${shipped.languages.map((entry) => entry.language).join(", ")}); its own text shows in ${shipped.development ?? "the language it falls back on"}` }
+    ...has ? {} : { appLanguageMissing: `the app ships no ${language} strings (it has ${shipped.languages.map((entry) => entry.language).join(", ")}); its own text shows in ${shipped.development ?? "the language it falls back on"}` }
   };
 }
 var NO_START_STATE = "this flow has no setup.directory, so the app started with the data the last run left (a switch or slider already moved, an item already added), which can stop a step that worked when walked. A flow begun with `sim launch` now keeps its start state; for this one, walk it again into a new flow file, or give it a setup folder";
@@ -25934,14 +26110,16 @@ import { mkdir as mkdir12, rm as rm12 } from "node:fs/promises";
 import { existsSync as existsSync4 } from "node:fs";
 import { dirname as dirname7, join as join15, relative as relative4 } from "node:path";
 import sharp8 from "sharp";
+var UNSEEN = "What the user did while it could not be told what they touched: see it in the recording. Put what they did in place of this step.";
 var STILL_MS = 600;
 var TREE_MS = 1500;
 var STAY_MS = 1e3;
 var TAP_POINTS = 10;
 var LONG_PRESS_SECONDS = 0.5;
 var VISIBLE = 2e-3;
+var KEEP_RUNNER_MS = 5 * 6e4;
 var FIELDS = /* @__PURE__ */ new Set(["textField", "searchField", "textView", "secureTextField"]);
-var sleep8 = (ms) => new Promise((done) => setTimeout(done, ms));
+var sleep7 = (ms) => new Promise((done) => setTimeout(done, ms));
 var round5 = (value) => Math.round(Math.min(1, Math.max(0, value)) * 1e4) / 1e4;
 var inApp = ([x2, y], orientation) => orientation === "landscapeLeft" ? [round5(y), round5(1 - x2)] : orientation === "landscapeRight" ? [round5(1 - y), round5(x2)] : [round5(x2), round5(y)];
 var within = ([x2, y, w, h], [px, py]) => px >= x2 && px <= x2 + w && py >= y && py <= y + h;
@@ -25994,7 +26172,73 @@ var differs = (one, other) => {
   return sum / one.length / 255 > VISIBLE;
 };
 async function keepUserWalk(device, messages, say) {
-  const { udid } = device, walk = await currentWalk(udid);
+  const { udid } = device, runner = connectRunner2(udid);
+  const awake = setInterval(() => {
+    runner.then((it) => it.call("/health")).catch(() => void 0);
+  }, KEEP_RUNNER_MS);
+  let changed = Infinity;
+  try {
+    const first = await Promise.race([messages.next(), runner.then(() => new Promise(() => {
+    }))]);
+    if (first.done) return { steps: 0 };
+    if ("asked" in first.value) ({ changed } = first.value);
+  } finally {
+    clearInterval(awake);
+  }
+  return keepTurn(device, runner, changed, heard(messages), say);
+}
+function heard(messages) {
+  const queue = [];
+  let ended = false, hasBegun = false, wakers = [], begin = () => {
+  };
+  const begun = new Promise((done) => {
+    begin = done;
+  });
+  void (async () => {
+    for (let one = await messages.next(); !one.done; one = await messages.next()) {
+      if ("begin" in one.value) {
+        hasBegun = true;
+        begin();
+      } else queue.push(one.value);
+      for (const wake of wakers.splice(0)) wake();
+    }
+    ended = true;
+    begin();
+    for (const wake of wakers.splice(0)) wake();
+  })();
+  const until = async (come) => {
+    while (!come()) await new Promise((done) => {
+      wakers.push(done);
+    });
+  };
+  return {
+    /** False when it ended before that. */
+    begun: begun.then(() => hasBegun),
+    until,
+    next: async () => {
+      await until(() => queue.length > 0 || ended);
+      return queue.shift() ?? null;
+    },
+    isOn: () => queue.some((message) => "on" in message),
+    /** They gave it back without a touch. */
+    isIdle: () => !queue.some((message) => "on" in message) && (ended || queue.some((message) => "back" in message)) && !queue.some((message) => "down" in message || "key" in message || "enter" in message)
+  };
+}
+async function keepTurn(device, connecting, changed, messages, say) {
+  const { udid } = device;
+  const looking = (async () => {
+    const walk2 = await currentWalk(udid);
+    if (!walk2) throw new Error("no-walk: the AI has not opened an app yet");
+    const { app: { bundleId } } = await readFlow(walk2.flow), open7 = async (runner) => {
+      await runner.call("/app", { bundleId, bring: false });
+      return runner;
+    };
+    const seen = await lastSeen(udid);
+    return eyesOf(connecting.then(open7).catch(async () => open7(await connectRunner2(udid))), seen && seen.began > changed ? seen : null);
+  })();
+  looking.catch(() => void 0);
+  if (!await messages.begun) return { steps: 0 };
+  const walk = await currentWalk(udid);
   if (!walk) throw new Error("no-walk: the AI has not opened an app yet");
   const base = await readFlow(walk.flow), beside = dirname7(walk.flow);
   const steps = walk.done === void 0 ? base.steps : base.steps.slice(0, walk.done);
@@ -26002,31 +26246,74 @@ async function keepUserWalk(device, messages, say) {
   while (existsSync4(join15(beside, `by-user-${number4}`)) || existsSync4(join15(beside, `by-user-${number4}.json`))) number4++;
   const own2 = join15(beside, `by-user-${number4}`);
   const flowPath = walk.done === void 0 ? walk.flow : `${own2}.json`;
-  const runner = await connectRunner2(udid);
-  await runner.call("/app", { bundleId: base.app.bundleId });
-  let orientation = await shownOrientation(runner) ?? base.orientation, size = "", away = false;
-  const see = async () => {
-    const began = Date.now(), look = await runner.call("/look", {}, 20);
-    const system = !!look.system, frame = appFrame(look), sides = `${frame.width}×${frame.height}`;
-    if (size && sides !== size) orientation = await shownOrientation(runner) ?? orientation;
-    size = sides;
+  const running = await activeTake(udid);
+  const recorded = running ? Promise.resolve(running) : startRecording({ take: own2, device, language: base.language, flow: relative4(own2, flowPath) }).then(() => own2, () => null);
+  let isStopped = false;
+  const stop = async (some, { failed = false, held = false } = {}) => {
+    const folder = await recorded;
+    isStopped = true;
+    let whole2 = () => {
+    };
+    const ended = new Promise((done) => {
+      whole2 = done;
+    });
+    const stopping = folder && !running ? stopRecording({ take: folder, reason: "the user handed the app back", ended: whole2, copy: some, held }) : null;
+    await Promise.race([ended, stopping]);
+    if (!failed) say({ done: true });
+    await stopping;
+    if (!some && !running) await rm12(own2, { recursive: true, force: true });
+  };
+  try {
+    const eyes = await Promise.race([looking, messages.until(messages.isIdle).then(() => null)]);
+    if (!eyes) {
+      say({ closing: true });
+      await stop(false);
+      return { steps: 0 };
+    }
+    return await keepWalk({ udid, walk, base, steps, own: own2, flowPath, recorded, eyes, stop }, messages, say);
+  } finally {
+    if (!isStopped) await stop(false, { failed: true }).catch(() => void 0);
+  }
+}
+async function eyesOf(opening, seen) {
+  let orientation = seen?.orientation ?? "portrait", size = "", away = false, open7 = Infinity;
+  opening.then(() => {
+    open7 = Date.now();
+  }, () => void 0);
+  const viewOf = (look, began, read) => {
+    const frame = appFrame(look);
+    size = `${frame.width}×${frame.height}`;
     away = look.tree === "unavailable" && /not in front/.test(look.treeError ?? "");
-    return { elements: look.elements, frame, system, grey: null, thumb: null, orientation, began };
+    return { elements: look.elements, frame, system: !!look.system, grey: null, thumb: null, orientation, began, read };
+  };
+  const see = async () => {
+    const runner = await opening, began = Date.now(), before = size, look = await runner.call("/look", {}, 20), view = viewOf(look, began, Date.now());
+    if (size !== before) view.orientation = orientation = await shownOrientation(runner) ?? orientation;
+    return view;
   };
   const picture2 = async () => {
-    const grey = Buffer.from((await runner.call("/picture", {}, 20)).picture, "base64");
+    const grey = Buffer.from((await (await opening).call("/picture", {}, 20)).picture, "base64");
     return { grey, thumb: await sharp8(grey).resize({ width: 64 }).greyscale().raw().toBuffer() };
   };
-  const running = await activeTake(udid);
-  const recorded = running ? Promise.resolve(running) : startRecording({ take: own2, device: udid, language: base.language, orientation, flow: relative4(own2, flowPath) }).then(() => own2, () => null);
+  return {
+    first: seen ? viewOf(seen.look, seen.began, seen.read) : await see(),
+    see,
+    picture: picture2,
+    isAway: () => away,
+    /** When it could first be looked at anew. */
+    open: () => open7
+  };
+}
+async function keepWalk({ udid, walk, base, steps, own: own2, flowPath, recorded, eyes, stop }, messages, say) {
+  const { see, picture: picture2, isAway } = eyes;
   const kept = [], unclear = [];
-  let latest = Object.assign(await see(), await picture2().catch(() => ({}))), before = latest, password = false;
+  let latest = eyes.first, before = latest, password = false;
+  let unseen = null;
   let finger = false, dirty = false, over = false;
   let downAt = 0, endedAt = 0, changedAt = 0, changedBefore = 0, treeAt = latest.began;
   let typing = null;
-  let lastStill = latest.thumb;
+  let lastStill = null;
   let looks = [];
-  say({ ready: true });
   const nextId = () => nextStepId({ steps: [...steps, ...kept.map(({ id }) => ({ id }))] });
   const add = (step, on, began, ended) => {
     kept.push({ id: nextId(), step, before: on, began, ended, changed: null });
@@ -26040,6 +26327,15 @@ async function keepUserWalk(device, messages, say) {
     const [left, top, width, height] = pictureRect(step.target, on.frame);
     const picture3 = await sharp8(on.grey).extract({ left, top, width, height }).toColourspace("b-w").png().toBuffer().then((data) => data.toString("base64"), () => null);
     return picture3 ? { ...step, target: { ...step.target, picture: picture3, pictureFrame: toShares([left, top, width, height], on.frame) } } : step;
+  };
+  const wasUnseen = (began, ended, changed) => {
+    if (began >= latest.read && (began >= eyes.open() || latest.began > endedAt && latest.began >= changed)) return false;
+    if (!unseen) {
+      unseen = add({ do: "tap", target: { type: "unknown", frame: [0, 0, 1, 1], point: [0.5, 0.5] }, note: UNSEEN }, latest, began, ended);
+      unclear.push(unseen.id);
+    }
+    unseen.ended = endedAt = ended;
+    return true;
   };
   const endTyping = (enter, t = Date.now()) => {
     if (!typing && !enter) return;
@@ -26059,6 +26355,7 @@ async function keepUserWalk(device, messages, say) {
     else entry.decide = decide;
   };
   const touched = ({ touch, t, end }) => {
+    if (wasUnseen(t, end, changedBefore)) return;
     const on = latest, previous = before, at = inApp(touch.at, on.orientation);
     const sure = on.began > endedAt && (changedBefore <= on.began || previous.began > endedAt && previous !== on && sameUnder(previous, on, at));
     endedAt = end;
@@ -26119,16 +26416,22 @@ async function keepUserWalk(device, messages, say) {
     tellLive(udid, { type: "capture", id: last.id, path: last.shot, at: last.settled.at, step: liveStep(flowPath, last.id) });
   };
   const looking = (async () => {
+    const first = latest, began = Date.now(), seen = await picture2().catch(() => null);
+    if (downAt >= Math.min(began, first.read)) dirty = true;
+    else if (seen) {
+      Object.assign(first, seen);
+      lastStill = seen.thumb;
+    }
     while (!over) {
       if (finger || !dirty) {
         await rest(Date.now());
-        await sleep8(40);
+        await sleep7(40);
         continue;
       }
       dirty = false;
       const view = await see().catch(() => null);
       if (!view) {
-        await sleep8(300);
+        await sleep7(300);
         dirty = true;
         continue;
       }
@@ -26137,10 +26440,10 @@ async function keepUserWalk(device, messages, say) {
         continue;
       }
       await take(view);
-      const began = Date.now(), seen = away ? null : await picture2().catch(() => null);
-      if (finger || downAt >= began) dirty = true;
-      else if (seen) {
-        Object.assign(view, seen);
+      const began2 = Date.now(), seen2 = isAway() ? null : await picture2().catch(() => null);
+      if (finger || downAt >= began2) dirty = true;
+      else if (seen2) {
+        Object.assign(view, seen2);
         await rest(Date.now());
       }
     }
@@ -26148,7 +26451,7 @@ async function keepUserWalk(device, messages, say) {
   const lookNow2 = (ms) => {
     const from = Date.now();
     dirty = true;
-    return Promise.race([sleep8(ms).then(() => null), new Promise((done2) => {
+    return Promise.race([sleep7(ms).then(() => null), new Promise((done2) => {
       const wait = (view) => {
         if (view.began >= from) done2(view);
         else {
@@ -26159,7 +26462,7 @@ async function keepUserWalk(device, messages, say) {
       looks.push(wait);
     })]);
   };
-  for await (const message of messages) {
+  const hear = (message) => {
     if ("down" in message) {
       finger = true;
       downAt = message.down;
@@ -26169,9 +26472,10 @@ async function keepUserWalk(device, messages, say) {
       touched(message);
       dirty = true;
     } else if ("key" in message) {
+      dirty = true;
+      if (wasUnseen(message.key, message.key, changedAt)) return;
       typing = { before: typing?.before ?? latest, began: typing?.began ?? message.key, ended: message.key, drawn: null };
       endedAt = message.key;
-      dirty = true;
     } else if ("changed" in message) {
       changedAt = message.changed;
       dirty = true;
@@ -26179,16 +26483,27 @@ async function keepUserWalk(device, messages, say) {
       const last = kept.at(-1);
       if (last && last.changed === null && message.changed >= last.began) last.changed = message.changed;
     } else if ("enter" in message) {
+      dirty = true;
+      if (wasUnseen(message.enter, message.enter, changedAt)) return;
       endTyping(true, message.enter);
       endedAt = message.enter;
-      dirty = true;
-    } else break;
+    } else if ("on" in message) say({ on: true });
+  };
+  for (; ; ) {
+    for (let message = await messages.next(); message && !("back" in message); message = await messages.next()) hear(message);
+    finger = false;
+    endTyping(false);
+    if (eyes.open() < Infinity && (kept.some((entry) => entry.decide) || latest.began <= Math.max(changedAt, endedAt))) await Promise.race([lookNow2(5e3), messages.until(messages.isOn)]);
+    if (!messages.isOn()) {
+      await rest(Date.now(), true).catch(() => void 0);
+      await Promise.race([holdLastScreen(udid), messages.until(messages.isOn)]);
+      if (!messages.isOn()) break;
+      await cleanStatusBar(udid).catch(() => void 0);
+    }
   }
-  finger = false;
-  endTyping(false);
-  if (kept.some((entry) => entry.decide) || latest.began <= Math.max(changedAt, endedAt)) await lookNow2(5e3);
+  say({ closing: true });
   over = true;
-  await looking;
+  if (eyes.open() < Infinity) await looking;
   for (const entry of [...kept]) if (entry.decide) {
     const { decide } = entry;
     delete entry.decide;
@@ -26211,6 +26526,7 @@ async function keepUserWalk(device, messages, say) {
     const flow = walk.done === void 0 ? await readFlow(flowPath) : { ...base, steps };
     await writeFlow(flowPath, { ...flow, steps: [...flow.steps, ...flowSteps] });
   }
+  const some = flowSteps.length > 0 || unclear.length > 0 || password;
   for (const { id, step, began, settled } of done) tellLive(udid, { type: "step", id: liveStep(flowPath, id), do: step.do, at: began, settled: settled?.at ?? null });
   const folder = await recorded;
   if (folder) {
@@ -26223,14 +26539,13 @@ async function keepUserWalk(device, messages, say) {
         settled: settled ? at(settled.at) : null,
         reacted: reacted ? Math.max(0, ((changed ?? ended) - ended) / 1e3) : null,
         ...shot ? { shot: relative4(folder, shot) } : {}
-      });
+      }, { orientation: latest.orientation });
     }
-    if (!running) await stopRecording({ take: folder, reason: "the user handed the app back" });
   }
   const stills = kept.flatMap(({ shot }) => shot ? [shot] : []);
   const turn2 = { kept: true, steps: flowSteps.map(stepLine), flow: flowPath, ...folder ? { take: folder } : {}, stills, ...unclear.length ? { unclear } : {}, ...password ? { password } : {} };
-  if (flowSteps.length || unclear.length || password) await keepUserTurn(udid, turn2);
-  else if (!running) await rm12(own2, { recursive: true, force: true });
+  if (some) await keepUserTurn(udid, turn2);
+  await stop(some, { held: true });
   return { steps: flowSteps.length };
 }
 
@@ -26238,7 +26553,7 @@ async function keepUserWalk(device, messages, say) {
 import { copyFile as copyFile3, readdir as readdir11, readFile as readFile10, mkdir as mkdir14, writeFile as writeFile12, stat as stat6 } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import { createHash as createHash5 } from "node:crypto";
-import { basename as basename3, extname as extname3, join as join17, resolve as resolve8 } from "node:path";
+import { basename as basename4, extname as extname3, join as join17, resolve as resolve8 } from "node:path";
 import sharp9 from "sharp";
 
 // packages/cli/src/store-locales.ts
@@ -26314,11 +26629,11 @@ function storeLocaleFor(name) {
 }
 
 // packages/cli/src/store-preview.ts
-import { execFile as execFile9 } from "node:child_process";
+import { execFile as execFile10 } from "node:child_process";
 import { access, mkdir as mkdir13, mkdtemp as mkdtemp4, readdir as readdir10, readFile as readFile9, rm as rm13, stat as stat5, writeFile as writeFile11 } from "node:fs/promises";
 import { tmpdir as tmpdir3 } from "node:os";
 import { dirname as dirname8, extname as extname2, join as join16, relative as relative5, resolve as resolve7 } from "node:path";
-import { promisify as promisify9 } from "node:util";
+import { promisify as promisify10 } from "node:util";
 
 // packages/cli/src/video-probe.ts
 import { open as open5 } from "node:fs/promises";
@@ -26480,7 +26795,7 @@ async function setPosterTime(file2, seconds2) {
 }
 
 // packages/cli/src/store-preview.ts
-var run9 = promisify9(execFile9);
+var run9 = promisify10(execFile10);
 var turn = (...sizes) => sizes.flatMap(([w, h]) => [[w, h], [h, w]]);
 var PREVIEW_SIZES = [
   { id: "IPHONE", label: "iPhone with Face ID or Dynamic Island", sizes: turn([886, 1920]) },
@@ -27140,7 +27455,7 @@ async function inspect(file2) {
   const width = meta3.autoOrient?.width ?? meta3.width, height = meta3.autoOrient?.height ?? meta3.height;
   return {
     file: file2,
-    name: basename3(file2),
+    name: basename4(file2),
     width,
     height,
     format: meta3.format ?? "unknown",
@@ -27368,7 +27683,7 @@ var Connect = class {
         headers: { authorization: `Bearer ${this.bearer()}`, ...body === void 0 ? {} : { "content-type": "application/json" } }
       });
       if ((response.status === 429 || response.status >= 500) && attempt < 3) {
-        await sleep9(2e3 * (attempt + 1));
+        await sleep8(2e3 * (attempt + 1));
         continue;
       }
       if (response.status === 204) return null;
@@ -27401,7 +27716,7 @@ var Connect = class {
     return { data, included };
   }
 };
-var sleep9 = (ms) => new Promise((done) => setTimeout(done, ms));
+var sleep8 = (ms) => new Promise((done) => setTimeout(done, ms));
 async function readKey(keyFile) {
   let bytes;
   try {
@@ -27642,7 +27957,7 @@ async function uploadToStore(options) {
     }
     if (!waiting.size) break;
     if (Date.now() > deadline) return { ok: false, applied: false, ...summary, uploaded: uploaded.length, message: "App Store Connect is still processing the uploads. Nothing was placed yet; run the same command again in a few minutes (uploaded pictures are reused)." };
-    await sleep9(3e3);
+    await sleep8(3e3);
   }
   const results = [];
   for (const item of plan) {
@@ -27696,7 +28011,7 @@ async function uploadToStore(options) {
       results,
       message: "Screenshots are in place. App Store Connect is still processing the previews (it can take a while); run the same command again later to place them. Uploaded previews are reused."
     };
-    await sleep9(5e3);
+    await sleep8(5e3);
   }
   const previewResults = [];
   for (const item of previewPlan) {
@@ -27733,7 +28048,7 @@ async function sendPart(operation, read) {
     const response = await fetch(url2, { method: operation.method, headers, body: part });
     if (response.ok) return;
     if (attempt >= 2) throw new Error(`upload-part-failed: storage answered ${response.status}`);
-    await sleep9(1500 * (attempt + 1));
+    await sleep8(1500 * (attempt + 1));
   }
 }
 
@@ -28178,7 +28493,7 @@ var optionsByCommand = {
 };
 async function readJson(path2) {
   const file2 = resolve10(path2);
-  return JSON.parse((await readProjectFile(dirname9(file2), basename4(file2))).toString("utf8"));
+  return JSON.parse((await readProjectFile(dirname9(file2), basename5(file2))).toString("utf8"));
 }
 async function main() {
   const [command, ...args] = process.argv.slice(2);
@@ -28311,7 +28626,10 @@ async function sim(action, rest, value, show, args, watched) {
   if (action === "wait" && rest.length === 1) return simWait({ ...step, flow: needFlow(), seconds: Number(rest[0]) });
   if (action === "section" && rest.length === 1) return simSection({ flow: needFlow(), name: rest[0], best: value("best"), to: value("to") });
   if (action === "live" && rest.length === 1) return { ...await simLive({ address: rest[0], device: value("device"), name: value("name") }), ...await userToo(value("device") ? [(await resolveDevice(value("device"))).udid] : await workedOn()) };
-  if (action === "user" && !rest.length) return keepUserWalk(await resolveDevice(value("device")), userMessages(), (answer) => console.log(JSON.stringify(answer)));
+  if (action === "user" && !rest.length) {
+    process.stdout.on("error", () => void 0);
+    return keepUserWalk(await resolveDevice(value("device")), userMessages(), (answer) => console.log(JSON.stringify(answer)));
+  }
   if (action === "start" && !rest.length) return simStart({ device: value("device"), watched, name: value("name") });
   if (action === "stop" && !rest.length) return simStop({ device: value("device") });
   throw new Error(`invalid-arguments
