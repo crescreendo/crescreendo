@@ -29,9 +29,20 @@ Judge whether the chosen approach serves the brief and honours the user's permis
 
 Verify the first cloud save and the free credit balance with a fresh account.
 Check that exporting the first app's set changes nothing. Reopening the project must
-preserve manual edits, exports, and existing languages. A second set, a second
-language or a second app should explain the plan limit.
+preserve manual edits, exports, and existing languages. A second app should
+take its own free set. A second set or a second language in one app should explain
+the plan limit.
 Check a sealed reference and a paid account separately.
+
+## Version 0.3.1
+
+- When the app needs you, for example to sign in, your agent asks in the editor with
+  `crescreendo sim ask` and waits until you hand the app back.
+- Your agent opens the app where you can watch it before it looks at it or captures it.
+- With Codex, the editor shows when your agent is working and when it is waiting for you.
+- The app runner no longer makes the simulator's home screen, or an app left open, quit
+  unexpectedly when it ends.
+- Every app gets one free set in one language, not only the first.
 
 ## Version 0.3.0
 

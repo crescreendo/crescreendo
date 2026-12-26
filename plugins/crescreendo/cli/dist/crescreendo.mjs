@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Crescreendo CLI 0.3.0 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
+// Crescreendo CLI 0.3.1 (MIT). Crescreendo's TypeScript sources with zod and fflate (see ../THIRD_PARTY_NOTICES.md),
 // bundled by esbuild without minifying. The image library sharp is loaded from ../node_modules.
 var __defProp = Object.defineProperty;
 var __export = (target2, all) => {
@@ -24601,6 +24601,28 @@ ${text.split("\n").filter((line) => /error|fail/i.test(line)).slice(0, 8).join("
 function endWithRunner(runner, xcodebuild) {
   spawn3("/bin/sh", ["-c", 'while kill -0 "$1" 2>/dev/null; do sleep 2; done; kill "$2" 2>/dev/null', "sh", String(runner), String(xcodebuild)], { detached: true, stdio: "ignore" }).unref();
 }
+async function leftSessions(udid) {
+  const output2 = (command, args) => run5(command, args, { maxBuffer: 64 << 20, env: { ...process.env, LC_ALL: "C" } }).then((result) => result.stdout, (error62) => error62.stdout ?? "");
+  const launchd = (await output2("pgrep", ["-f", `launchd_sim .*/${udid}/`])).trim();
+  const children = launchd && (await output2("pgrep", ["-P", launchd.split("\n").join(",")])).trim().split("\n").join(",");
+  if (!children) return [];
+  const holders = sessionHolders(await output2("lsof", ["-a", "-p", children, "-d", "txt", "-Fpcn"]));
+  if (!holders.length || holders.some((holder) => holder.command === "testmanagerd")) return [];
+  return (await output2("ps", ["-o", "pid=,lstart=", "-p", holders.map((holder) => holder.pid).join(",")])).trim().split("\n").filter(Boolean).map((line) => {
+    const [, pid, started] = /^\s*(\d+)\s+(.+)$/.exec(line);
+    return `${pid}:${Date.parse(started) / 1e3}`;
+  });
+}
+function sessionHolders(listing) {
+  const holders = [];
+  let current = { pid: 0, command: "" };
+  for (const line of listing.split("\n")) {
+    if (line.startsWith("p")) current = { pid: Number(line.slice(1)), command: "" };
+    else if (line.startsWith("c")) current.command = line.slice(1);
+    else if (line.endsWith("/XCTAutomationSupport") && !holders.includes(current)) holders.push(current);
+  }
+  return holders;
+}
 async function connectRunner(udid, log = () => void 0) {
   const wanted = await sourceHash();
   const follow = (state2) => {
@@ -24629,6 +24651,7 @@ async function connectRunner(udid, log = () => void 0) {
     throw error62;
   });
   if (!claimed) return connectRunner(udid, log);
+  const left = await leftSessions(udid);
   const out = openSync(join8(cache, "devices", `${udid}.log`), "w");
   const child2 = spawn3("xcodebuild", [
     "test-without-building",
@@ -24641,7 +24664,12 @@ async function connectRunner(udid, log = () => void 0) {
     detached: true,
     stdio: ["ignore", out, out],
     // xcodebuild hands TEST_RUNNER_-prefixed variables to the test, without the prefix.
-    env: { ...process.env, TEST_RUNNER_CRESCREENDO_RUNNER_PORT: String(state.port), TEST_RUNNER_CRESCREENDO_RUNNER_TOKEN: state.token }
+    env: {
+      ...process.env,
+      TEST_RUNNER_CRESCREENDO_RUNNER_PORT: String(state.port),
+      TEST_RUNNER_CRESCREENDO_RUNNER_TOKEN: state.token,
+      TEST_RUNNER_CRESCREENDO_RUNNER_LEFT: left.join(",")
+    }
   });
   child2.unref();
   closeSync(out);
@@ -24824,7 +24852,7 @@ import { mkdir as mkdir9, readFile as readFile6, readdir as readdir7, rm as rm10
 import { join as join11, resolve as resolve4 } from "node:path";
 
 // packages/cli/src/turn.ts
-import { existsSync as existsSync3, readFileSync } from "node:fs";
+import { existsSync as existsSync3, readFileSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { mkdir as mkdir8, readFile as readFile5, readdir as readdir6, rm as rm8, writeFile as writeFile6 } from "node:fs/promises";
 import { execFile as execFile6 } from "node:child_process";
 import { homedir as homedir3 } from "node:os";
@@ -24843,6 +24871,15 @@ function isUsers(udid) {
   }
 }
 var SHELLS = /* @__PURE__ */ new Set(["sh", "bash", "zsh", "dash", "fish", "npm", "npx"]);
+async function codexRecord(known) {
+  const id = process.env.CODEX_SESSION_ID ?? process.env.CODEX_THREAD_ID;
+  if (!id) return void 0;
+  const name = `-${id}.jsonl`;
+  if (known?.endsWith(name)) return known;
+  const sessions = join9(process.env.CODEX_HOME ?? join9(homedir3(), ".codex"), "sessions");
+  const found = (await readdir6(sessions, { recursive: true }).catch(() => [])).find((path2) => path2.endsWith(name));
+  return found && join9(sessions, found);
+}
 async function noteWorker(udid) {
   const folder = runFolder(udid);
   if (!existsSync3(folder)) return;
@@ -24854,8 +24891,37 @@ async function noteWorker(udid) {
   let pid = process.ppid;
   while (SHELLS.has(programs.get(pid)?.name ?? "")) pid = programs.get(pid).parent;
   if (pid <= 1) return;
-  const session2 = join9(process.env.CLAUDE_CONFIG_DIR ?? join9(homedir3(), ".claude"), "sessions", `${pid}.json`);
-  await writeFile6(join9(folder, "worker.json"), JSON.stringify({ pid, ...existsSync3(session2) ? { session: session2 } : {} })).catch(() => void 0);
+  const session2 = join9(process.env.CLAUDE_CONFIG_DIR ?? join9(homedir3(), ".claude"), "sessions", `${pid}.json`), file2 = join9(folder, "worker.json");
+  const worker = { pid };
+  if (existsSync3(session2)) worker.session = session2;
+  else worker.record = await codexRecord(await readFile5(file2, "utf8").then((text) => JSON.parse(text).record, () => void 0));
+  await writeFile6(file2, JSON.stringify(worker)).catch(() => void 0);
+}
+var askFile = (udid) => join9(runFolder(udid), "ask.json");
+async function askUser(udid, what) {
+  const folder = runFolder(udid), file2 = askFile(udid);
+  const isShown = () => {
+    try {
+      process.kill(JSON.parse(readFileSync(join9(folder, "run.json"), "utf8")).pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const stands = () => {
+    try {
+      return JSON.parse(readFileSync(file2, "utf8")).pid === process.pid;
+    } catch {
+      return false;
+    }
+  };
+  if (!isShown()) throw new Error("not-shown: the editor does not show this device, so the user cannot be asked there. Ask them here and wait for their answer.");
+  await noteWorker(udid);
+  writeFileSync2(file2, JSON.stringify({ pid: process.pid, what }));
+  while (stands()) {
+    if (!isShown()) throw new Error("not-shown: the editor stopped showing this device before the user handed the app back. Ask them here and wait for their answer.");
+    await sleep4(250);
+  }
 }
 async function noteSeen(udid, seen) {
   if (existsSync3(runFolder(udid))) await writeFile6(join9(runFolder(udid), "seen.json"), JSON.stringify(seen)).catch(() => void 0);
@@ -24980,6 +25046,7 @@ async function withApp(udid, act, instead) {
     for (let waiting = false; ; await sleep4(250)) {
       await writeFile6(mark, "");
       if (!isUsers(udid)) {
+        await rm8(askFile(udid), { force: true });
         const user = await userTurns(udid), done = user ? await instead(user, work) : await orAsked(act(work));
         if (done) return { ...await userAside(udid), ...done };
       }
@@ -25671,6 +25738,12 @@ async function simLook(options) {
     return { device: device.name, app: { width: look.frame[2], height: look.frame[3] }, shot, ...noticeOf(look), elements: readableElements(look.elements) };
   };
   return withApp(device.udid, now, async (user, work) => ({ user, ...await orAsked(now(work)) }));
+}
+async function simAsk(options) {
+  if (!options.what.trim()) throw new Error('words-required: say in a few words what the user is to do, such as "Sign in to Water"');
+  const { device } = await session(options);
+  await askUser(device.udid, options.what.trim());
+  return simLook(options);
 }
 function onePoint(text, name, frame) {
   const parts = text?.split(",").map(Number);
@@ -28363,6 +28436,8 @@ var help = `Crescreendo CLI: crescreendo <command> (node <plugin folder>/cli/dis
   sim home --flow <flow.json> | sim back --flow <flow.json> (Android) | sim open-url <url> --flow <flow.json> | sim wait <seconds> --flow <flow.json>
       Every sim action also takes [--note <what the screen now shows>] [--show] [--rest <seconds>].
   sim section <what the user does or gets there> --best <step>[,<step>] [--to <step>] --flow <flow.json>
+  sim ask <what the user is to do> (--flow <flow.json> | --app <bundle-id>)
+      The editor shows those words with a button to take the app over. Ends when they hand it back, with what the app shows then.
   sim live <editorUrl>   Take that page to the saved set, or give the url to open when the user has closed it.
   sim live <appOrigin> [--device <udid>]   The url of that page, when the user wants it back.
   sim stop [--device <udid>]
@@ -28614,6 +28689,7 @@ async function sim(action, rest, value, show, args, watched) {
       watched
     });
   }
+  if (action === "ask" && rest.length === 1) return simAsk({ device: value("device"), flow, app: value("app"), what: rest[0] });
   if (action === "look" && !rest.length) return simLook({ device: value("device"), flow, app: value("app"), shot: value("shot") });
   if ((action === "tap" || action === "long-press") && !rest.length) {
     return simTap({ ...step, flow: needFlow(), id: value("id"), label: value("label"), contains: value("contains"), point: value("point"), seconds: number4("seconds"), long: action === "long-press" });

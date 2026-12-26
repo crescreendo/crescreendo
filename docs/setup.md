@@ -133,9 +133,9 @@ Official references: [Codex plugins](https://developers.openai.com/plugins/build
 ## Cost
 
 The plugin, the connection and editing with your AI are free. So is one set for
-your first app, in one language. Its automatic and approved pictures share 30
-free picture credits. Every account keeps watermark-free export. Pro adds more
-sets, languages and apps. See [Pricing](../README.md#pricing). Your AI
+each of your apps, in one language. Pictures for your first app share 30 free
+credits. Every account keeps watermark-free export. Pro adds more sets and
+languages. See [Pricing](../README.md#pricing). Your AI
 provider bills its own usage.
 
 Image tools vary by session. For new artwork on an account document, check

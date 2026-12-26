@@ -1,6 +1,6 @@
 <h1 align="center">Crescreendo</h1>
 <p align="center"><strong>Design App Store screenshots for your app with your own AI, then translate the set.</strong></p>
-<p align="center">The <a href="https://crescreendo.com">Crescreendo</a> plugin for Claude Code and Codex.<br>Free for your first app.</p>
+<p align="center">The <a href="https://crescreendo.com">Crescreendo</a> plugin for Claude Code and Codex.<br>One free set for every app.</p>
 <p align="center"><a href="#install">Install</a> · <a href="#skills">Skills</a> · <a href="#use-it">Use it</a> · <a href="#pricing">Pricing</a> · <a href="#faq">FAQ</a></p>
 <p align="center"><a href="https://github.com/crescreendo/crescreendo/actions/workflows/ci.yml"><img alt="Plugin checks" src="https://github.com/crescreendo/crescreendo/actions/workflows/ci.yml/badge.svg"></a> <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-black"></a> <a href="https://crescreendo.com"><img alt="crescreendo.com" src="https://img.shields.io/badge/web-crescreendo.com-black"></a></p>
 
@@ -116,9 +116,9 @@ Photos and app screens stay images: the text inside them is not editable.
 
 ## Pricing
 
-Editing with your own AI is free. So is one set for your first app, in one language. It also gets 30 credits for Crescreendo pictures, including any drawn automatically for that set.
+Editing with your own AI is free. So is one set for each of your apps, in one language. Your first app also gets 30 credits for Crescreendo pictures, including any drawn automatically for its set.
 
-Pro adds more sets, languages and apps, and monthly credits. Every account keeps editing by hand or with your own AI and PNG export without a watermark.
+Pro adds more sets and languages, and monthly credits. Every account keeps editing by hand or with your own AI and PNG export without a watermark.
 
 Your provider handles usage of your AI agent and its image tools. You can ask your agent to use only your own assets or tools. For new artwork, your agent can also use Crescreendo's `generate_picture` when available on your account. It draws from a text description. First-set pictures can use your first app's free credits immediately. For pictures that require approval, you decide in the editor.
 

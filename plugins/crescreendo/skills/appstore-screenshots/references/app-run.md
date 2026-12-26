@@ -60,8 +60,9 @@ State what you could verify in this build and what remains uncertain.
   if needed. For Android, the `<udid>` below is a name from `emulator -list-avds`, and `sim start`
   boots it. Keep each device's take separate. Pass `--device <udid>` on each run.
   Prefer a dedicated test simulator for sample data and replays. Preserve existing sessions.
-- Once the device is chosen, run `crescreendo sim start --device <udid> --name <app>` and the app's
-  build side by side in the background. `sim launch` waits for the runner if it is still starting.
+- Once the device is chosen, run `crescreendo sim start --device <udid> --name <app>` before you look at
+  the app or capture it, even when it is already open there. Build the app side by side in the background.
+  `sim launch` waits for the runner if it is still starting.
   For iOS, the user's browser opens and shows them the app as you use it. They can press **Take over**
   there and use it themselves: your next command waits, then tells you what they did in `user`.
   If they close it, carry on.
@@ -95,8 +96,10 @@ State what you could verify in this build and what remains uncertain.
 - Explore relevant signed-in states when accessible. Use a separate simulator for
   first launch and preserve existing logins. If a missing state
   matters, try an available demo or supplied capture. Ask the user for the smallest
-  remaining step, such as signing in, which they can do under **Take over** or in the emulator's window. Never type a
-  password or secret.
+  remaining step, such as signing in. Never type a password or secret. Tell them here, and for iOS run
+  `crescreendo sim ask "Sign in to <app>" --flow <flow.json>` in the background: the editor shows them those
+  words beside **Take over**. Go on with what needs no app, then wait for the command. It ends once they
+  hand the app back, with what it shows then. In an emulator they do it in its window and tell you here.
 
 ## 2. Choose how it starts
 
@@ -183,9 +186,9 @@ crescreendo sim launch --app <bundle-id> --flow <working-folder>/flow.json --dev
   in the app's own words. Notes name the stills and become their descriptions.
 - When one thing a user does in the app is done, name that part of the walk by what they do or get there,
   in a few of the app's words: `sim section "<name>" --best <the step whose screen shows it best>`.
-- Keep a screen with `--show` on the action that brings it, or later with `sim look --shot <file.png>`,
-  rather than with `simctl`: the still is lossless and the user sees it arrive. `--rest <seconds>` is how long a
-  recording stays on the screen (2 by default; longer for a screen people should read).
+- Take every screen for the set with `--show` on the action that brings it, or later with
+  `sim look --shot <file.png>`: the still is lossless and the user sees it arrive. If you captured one
+  any other way, take it again like this. `--rest <seconds>` is how long a recording stays on the screen (2 by default; longer for a screen people should read).
 - Each action returns once the screen has settled, or after 10 seconds while it keeps moving
   (playback, a timer or an animation can leave `screen.rest` at `unsettled`). A still can
   settle on an empty view while content loads. Open the saved still and check the detail you

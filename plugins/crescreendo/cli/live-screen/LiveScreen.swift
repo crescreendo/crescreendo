@@ -188,6 +188,37 @@ final class Keeper {
   }
 }
 
+/// Codex's record of a conversation, a line for each thing that happens in it. What it last says of a turn, that it has
+/// begun or is over, is whether the AI is at work.
+final class Record {
+  let path: String
+  private var known: UInt64 = 0, rests = false
+  private static let turns = ["task_started": false, "turn_started": false, "task_complete": true, "turn_complete": true, "turn_aborted": true]
+    .map { (mark: Data("\"payload\":{\"type\":\"\($0)\"".utf8), rests: $1) }
+  /// Longer than any of the marks: one may lie across two pieces, or be written only in part yet.
+  private static let overlap: UInt64 = 64, piece: UInt64 = 1 << 20
+
+  init(_ path: String) { self.path = path }
+
+  var isResting: Bool {
+    guard let file = FileHandle(forReadingAtPath: path) else { return false }
+    defer { try? file.close() }
+    guard let size = try? file.seekToEnd(), size != known else { return rests }
+    let since = known > size ? 0 : known - min(known, Self.overlap)
+    known = size
+    // Back from its end, for the last counts.
+    var end = size
+    while end > since {
+      let start = max(since, end - min(end, Self.piece))
+      guard (try? file.seek(toOffset: start)) != nil, let text = try? file.read(upToCount: Int(min(size, end + Self.overlap) - start)) else { break }
+      let last = Self.turns.compactMap { turn in text.range(of: turn.mark, options: .backwards).map { (at: $0.lowerBound, rests: turn.rests) } }.max { $0.at < $1.at }
+      if let last { rests = last.rests; break }
+      end = start
+    }
+    return rests
+  }
+}
+
 /// The app is the AI's until the user takes it over in the editor, and again once they hand it back. The AI's commands
 /// read the turn in the run's folder (src/turn.ts): `turn.json` is there from the moment the user asks until what they
 /// did is put away, and a file in `acting` for as long as a command of the AI's is under way, which is waited for: it
@@ -223,6 +254,7 @@ final class Turn {
   private var trembles = false
   private var keysDown: Set<UInt32> = []
   private var lastDrew = Date(), drew: Date?, toldDrawn = Date.distantPast
+  private var record: Record?
 
   init(folder: URL, udid: String) { self.folder = folder; self.udid = udid }
 
@@ -300,7 +332,8 @@ final class Turn {
       try? JSONSerialization.data(withJSONObject: said).write(to: file("user/\(time()).json"), options: .atomic)
     }
     hands = nil; drew = nil
-    try? FileManager.default.removeItem(at: file("turn.json"))
+    // They have had it for what they were asked.
+    for name in ["ask.json", "turn.json"] { try? FileManager.default.removeItem(at: file(name)) }
     state = .ai
   }
 
@@ -314,13 +347,26 @@ final class Turn {
   var aiActs: Bool { !acting.isEmpty }
   private var aiTouches: Bool { acting.contains { $0 != "saving" } }
 
+  private func read(_ path: URL) -> [String: Any]? { (try? Data(contentsOf: path)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
+  /// The program such a file names runs.
+  private func runs(_ said: [String: Any]) -> Bool { (said["pid"] as? Int).map { kill(Int32($0), 0) == 0 || errno == EPERM } ?? false }
+
   /// The AI whose commands these are is there to go on: its program runs, and does not say that it rests. One that was
   /// never named is taken to be.
   var aiIsThere: Bool {
-    func read(_ path: URL) -> [String: Any]? { (try? Data(contentsOf: path)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } }
-    guard !aiActs, let worker = read(file("worker.json")), let pid = worker["pid"] as? Int32 ?? (worker["pid"] as? Int).map(Int32.init) else { return true }
-    guard kill(pid, 0) == 0 || errno == EPERM else { return false }
+    guard !aiActs, let worker = read(file("worker.json")) else { return true }
+    guard runs(worker) else { return false }
+    if let path = worker["record"] as? String {
+      if record?.path != path { record = Record(path) }
+      return !record!.isResting
+    }
     return (worker["session"] as? String).flatMap { read(URL(fileURLWithPath: $0)) }?["status"] as? String != "idle"
+  }
+
+  /// What the AI has asked the user to do in the app, while its command waits for them (src/turn.ts `askUser`).
+  var asks: String? {
+    guard let ask = read(file("ask.json")), runs(ask), let worker = read(file("worker.json")), runs(worker) else { return nil }
+    return ask["what"] as? String
   }
 
   private func prepare(_ wanted: Bool) {
@@ -755,6 +801,8 @@ final class LiveScreen {
   private var changedAt = Date(), toldStill = false
   /// There is an AI to go on with the app.
   private var aiIsThere = true
+  /// What the AI has asked the user to do.
+  private var asks: String?
   private var viewers: [ObjectIdentifier: Viewer] = [:]
   private var surface: IOSurface?
   private var seed: UInt32 = 0
@@ -802,6 +850,7 @@ final class LiveScreen {
     })
     turn.changed = { [weak self] in
       guard let self else { return }
+      tellAsks()
       viewers.values.filter { !$0.isList }.forEach { $0.tell(self.turn.message) }
     }
   }
@@ -840,9 +889,16 @@ final class LiveScreen {
     guard !viewer.isList else { return }
     viewer.tell(turn.message)
     viewer.tell(["type": "ai", "there": aiIsThere])
+    viewer.tell(["type": "ask", "what": asks ?? NSNull()])
     viewer.tell(stillness)
     encoder.restart()
     seed = 0
+  }
+
+  private func tellAsks() {
+    guard turn.asks != asks else { return }
+    asks = turn.asks
+    viewers.values.filter { !$0.isList }.forEach { $0.tell(["type": "ask", "what": asks ?? NSNull()]) }
   }
 
   /// How many pages wait for the set, for the command that would open one more, and how large the screen is.
@@ -961,6 +1017,7 @@ final class LiveScreen {
     if ticks % 60 == 0 {
       let there = turn.aiIsThere
       if there != aiIsThere { aiIsThere = there; viewers.values.filter { !$0.isList }.forEach { $0.tell(["type": "ai", "there": there]) } }
+      tellAsks()
       // The command that began it was stopped before it could say so, or another has taken its place.
       if ticks >= 600, !isKnown { end(0) }
       if !off, !framebuffer.isBooted {

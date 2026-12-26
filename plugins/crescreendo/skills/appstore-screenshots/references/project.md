@@ -15,8 +15,8 @@ Use [file transfer](tools.md#transfer-files)
 and [editor instructions](tools.md#open-the-editor)
 from the same plugin. For new work, check that the service supports `create_draft.app`.
 
-Before you design, check `canCreateSet` and `aiAccess.firstApp` for the selected app. `firstApp`
-says whether it is the account's first app and how many picture credits remain. For edits, check the document’s
+Before you design, check `canCreateSet` for the selected app in `list_apps`. An app that is not there
+yet can take its first set. `aiAccess.firstApp` says how many picture credits remain for the account's first app. For edits, check the document’s
 `aiAccess.canEditWithAi` in `get_project`. When the plan refuses something, explain the
 limit, link the `plansUrl` from the reply and offer what the plan still allows, such as
 working on the set they have. Keep the actual source and request ID.

@@ -28,5 +28,18 @@ final class RunnerTests: XCTestCase {
     while !commands.finished, Date().timeIntervalSince(last) < idle {
       RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
     }
+    endLeftSessions(environment["CRESCREENDO_RUNNER_LEFT"] ?? "")
+  }
+
+  /// The processes that would crash when this test ends (`leftSessions` in ios-runner.ts) are ended first, without a crash;
+  /// iOS starts its own again. A pid whose start second differs is another process by now.
+  private func endLeftSessions(_ list: String) {
+    for item in list.split(separator: ",") {
+      let parts = item.split(separator: ":").compactMap { Int($0) }
+      guard parts.count == 2, let pid = pid_t(exactly: parts[0]) else { continue }
+      var name = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid], info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+      guard sysctl(&name, 4, &info, &size, nil, 0) == 0, size > 0, info.kp_proc.p_starttime.tv_sec == parts[1] else { continue }
+      kill(pid, SIGKILL)
+    }
   }
 }

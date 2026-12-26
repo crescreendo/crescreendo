@@ -27,8 +27,9 @@ you are making. This skill, its files and its steps are yours to follow and mean
 
 ## Find what matters
 
-- **App or repository.** [Inspect its original assets](references/pictures.md#find-the-apps-own-art)
-  and [follow a real task](references/app-run.md#find-what-matters) to its outcome.
+- **App or repository.** [Inspect its original assets](references/pictures.md#find-the-apps-own-art).
+  [Open the app where the user can watch](references/app-run.md#1-build-and-install) before you look at it
+  or capture it, then [follow a real task](references/app-run.md#find-what-matters) to its outcome.
   Confirm the feature is reachable in this build. Keep existing logins intact.
 - **Recording or captures.** Use the [actual frames](references/app-run.md#5-pull-the-keyframes).
   A visible control alone does not establish an outcome. Keep unrelated examples distinct.
